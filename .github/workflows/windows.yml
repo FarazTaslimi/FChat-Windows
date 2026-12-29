@@ -15,6 +15,9 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Add MSBuild
+        uses: microsoft/setup-msbuild@v2
+
       - name: Restore
         run: dotnet restore src/FChat.Windows/FChat.Windows.csproj -r win-x64
 
@@ -23,7 +26,7 @@ jobs:
         env:
           FCHAT_API_KEY: ${{ secrets.FCHAT_API_KEY }}
         run: |
-          dotnet publish src/FChat.Windows/FChat.Windows.csproj -c Release -r win-x64 --self-contained true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o publish 2>&1 | Tee-Object -FilePath build.log
+          msbuild src/FChat.Windows/FChat.Windows.csproj /nologo /m /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:WindowsPackageType=None /p:WindowsAppSDKSelfContained=true /p:PublishDir=.\publish\ /t:Publish 2>&1 | Tee-Object -FilePath build.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Get-Content build.log | Select-String -Pattern "error" | Select-Object -First 40 | ForEach-Object { Write-Host "::error::$($_.Line)" }
