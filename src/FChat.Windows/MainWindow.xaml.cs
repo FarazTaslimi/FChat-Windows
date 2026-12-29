@@ -136,8 +136,8 @@ public sealed partial class MainWindow : Window
     {
         var brush = new LinearGradientBrush
         {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(1, 0),
+            StartPoint = new global::Windows.Foundation.Point(0, 0),
+            EndPoint = new global::Windows.Foundation.Point(1, 0),
         };
         brush.GradientStops.Add(new GradientStop { Color = C(0xFF8B5CF6), Offset = 0 });
         brush.GradientStops.Add(new GradientStop { Color = C(0xFF3B82F6), Offset = 1 });
