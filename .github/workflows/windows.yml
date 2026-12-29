@@ -26,7 +26,7 @@ jobs:
         env:
           FCHAT_API_KEY: ${{ secrets.FCHAT_API_KEY }}
         run: |
-          msbuild src/FChat.Windows/FChat.Windows.csproj /nologo /m /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:WindowsPackageType=None /p:WindowsAppSDKSelfContained=true /p:PublishDir=.\publish\ /t:Publish 2>&1 | Tee-Object -FilePath build.log
+          msbuild src/FChat.Windows/FChat.Windows.csproj /nologo /m /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:WindowsPackageType=None /p:WindowsAppSDKSelfContained=true /p:PublishDir=${{ github.workspace }}\publish\ /t:Publish 2>&1 | Tee-Object -FilePath build.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Get-Content build.log | Select-String -Pattern "error" | Select-Object -First 40 | ForEach-Object { Write-Host "::error::$($_.Line)" }
@@ -34,7 +34,10 @@ jobs:
           }
 
       - name: Zip app
-        run: Compress-Archive -Path publish\* -DestinationPath FChat-Windows-x64.zip
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish\FChat.exe)) { Write-Host "::error::FChat.exe was not found in the publish folder."; Get-ChildItem publish | Select-Object -First 20 | ForEach-Object { Write-Host $_.Name }; exit 1 }
+          Compress-Archive -Path publish\* -DestinationPath FChat-Windows-x64.zip
 
       - name: Upload app
         uses: actions/upload-artifact@v4
