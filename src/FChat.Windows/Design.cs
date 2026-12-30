@@ -1,6 +1,7 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using FontWeight = Windows.UI.Text.FontWeight;
 
 namespace FChat.Windows;
 

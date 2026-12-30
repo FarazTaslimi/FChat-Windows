@@ -11,6 +11,7 @@ using Windows.Foundation;
 using Windows.System;
 using Windows.UI;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
+using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 
 namespace FChat.Windows.Controls;
 
