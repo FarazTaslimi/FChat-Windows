@@ -52,8 +52,8 @@ public sealed partial class MainWindow : Window
     // Background and page.
     private readonly LinearGradientBrush _bgBrush = new()
     {
-        StartPoint = new Windows.Foundation.Point(0, 0),
-        EndPoint = new Windows.Foundation.Point(0, 1),
+        StartPoint = new global::Windows.Foundation.Point(0, 0),
+        EndPoint = new global::Windows.Foundation.Point(0, 1),
     };
     private readonly GradientStop _bgStop1 = new();
     private readonly GradientStop _bgStop2 = new();
