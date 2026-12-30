@@ -24,6 +24,13 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
   </ItemGroup>
 
+  <!-- Bundled fonts (same files as the Android app). -->
+  <ItemGroup>
+    <Content Include="Assets\Fonts\*.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
   <!-- The API key is passed by the build (FCHAT_API_KEY secret), never stored in source. -->
   <ItemGroup>
     <AssemblyMetadata Include="FChatApiKey" Value="$(FCHAT_API_KEY)" />

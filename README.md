@@ -16,6 +16,15 @@ The backend accepts `windows` as a client source since commit `ce6ff0a`.
 
 Needs Windows 10 (1809 or newer), the .NET 8 SDK and the Windows App SDK (restored by NuGet).
 
+First, get the bundled fonts. They are the same files the Android app uses:
+
+```powershell
+pip install fonttools==4.69.1
+python scripts/fetch_fonts.py --out src/FChat.Windows/Assets/Fonts
+```
+
+Then publish:
+
 ```powershell
 dotnet publish src\FChat.Windows\FChat.Windows.csproj -c Release -r win-x64 --self-contained true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o publish
 ```
@@ -36,3 +45,12 @@ repository (same value as in `FChat-Android`) before you use the artifact.
 - `src/FChat.Windows/Services/Api.cs` (HttpClient for the FChat API)
 - `src/FChat.Windows/Services/AppStore.cs` (session, language, theme storage)
 - `src/FChat.Windows/Services/Loc.cs` (English and Persian text)
+- `scripts/fetch_fonts.py` (downloads and cuts the bundled Inter and Vazirmatn fonts)
+
+## Fonts and icons
+
+The app does not use system fonts or system icon fonts.
+The build script `scripts/fetch_fonts.py` gets Inter (English) and Vazirmatn
+(Persian) from their official releases and cuts the same subsets as the
+Android app. Icons are drawn from Lucide SVG paths, the same paths the Android
+app uses. See `THIRD_PARTY_NOTICES.md`.
