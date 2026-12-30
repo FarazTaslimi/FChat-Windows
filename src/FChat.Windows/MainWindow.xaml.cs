@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Shapes;
 using Windows.Graphics;
 using Windows.UI;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
+using FontWeight = Windows.UI.Text.FontWeight;
 
 namespace FChat.Windows;
 
@@ -195,7 +196,7 @@ public sealed partial class MainWindow : Window
 
     private Palette P => _dark ? Design.Dark : Design.Light;
 
-    private static TextBlock CenterText(Windows.UI.Text.FontWeight weight) => new()
+    private static TextBlock CenterText(FontWeight weight) => new()
     {
         FontWeight = weight,
         HorizontalAlignment = HorizontalAlignment.Stretch,
