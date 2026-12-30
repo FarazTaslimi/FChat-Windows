@@ -9,11 +9,13 @@ public sealed class ApiException : Exception
 {
     public string? Code { get; }
     public string ServerMessage { get; }
+    public int? RetryAfter { get; }
 
-    public ApiException(string? code, string message) : base(message)
+    public ApiException(string? code, string message, int? retryAfter = null) : base(message)
     {
         Code = code;
         ServerMessage = message;
+        RetryAfter = retryAfter;
     }
 }
 
@@ -104,8 +106,13 @@ public sealed class Api
                 var root = doc.RootElement;
                 var code = GetString(root, "code");
                 var message = GetString(root, "error") ?? ("HTTP " + (int)response.StatusCode);
+                int? retryAfter = null;
+                if (root.ValueKind == JsonValueKind.Object &&
+                    root.TryGetProperty("retryAfter", out var wait) &&
+                    wait.TryGetInt32(out var seconds))
+                    retryAfter = seconds;
                 doc.Dispose();
-                throw new ApiException(code, message);
+                throw new ApiException(code, message, retryAfter);
             }
 
             return doc;
