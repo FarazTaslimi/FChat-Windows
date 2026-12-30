@@ -40,6 +40,18 @@ jobs:
             exit $code
           }
 
+      - name: Check publish output
+        shell: pwsh
+        run: |
+          $missing = @()
+          foreach ($f in @('FChat.exe', 'FChat.dll', 'resources.pri', 'Assets\Fonts\inter_regular.ttf')) {
+            if (-not (Test-Path (Join-Path publish $f))) { $missing += $f }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error::Publish output is missing: $($missing -join ', ')"
+            exit 1
+          }
+
       - name: Zip app
         run: Compress-Archive -Path publish\* -DestinationPath FChat-Windows-x64.zip
 
