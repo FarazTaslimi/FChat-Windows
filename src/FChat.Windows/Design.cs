@@ -86,8 +86,8 @@ public static class Design
     {
         var brush = new LinearGradientBrush
         {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(1, 0),
+            StartPoint = new global::Windows.Foundation.Point(0, 0),
+            EndPoint = new global::Windows.Foundation.Point(1, 0),
         };
         brush.GradientStops.Add(new GradientStop { Color = start, Offset = 0 });
         brush.GradientStops.Add(new GradientStop { Color = end, Offset = 1 });
@@ -98,8 +98,8 @@ public static class Design
     {
         var brush = new LinearGradientBrush
         {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(1, 1),
+            StartPoint = new global::Windows.Foundation.Point(0, 0),
+            EndPoint = new global::Windows.Foundation.Point(1, 1),
         };
         brush.GradientStops.Add(new GradientStop { Color = start, Offset = 0 });
         brush.GradientStops.Add(new GradientStop { Color = end, Offset = 1 });

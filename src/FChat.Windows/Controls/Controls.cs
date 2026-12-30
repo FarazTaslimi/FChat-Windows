@@ -105,7 +105,7 @@ public sealed class BusySpinner : UserControl
         _canvas.Children.Add(_arc);
         _canvas.RenderTransform = _rotate;
         _canvas.RenderTransformOrigin = new Point(0.5, 0.5);
-        Child = _canvas;
+        Content = _canvas;
 
         Loaded += (_, _) => EnsureTimer();
         Unloaded += (_, _) => _timer?.Stop();
@@ -190,7 +190,7 @@ public sealed class ThemedField : UserControl
         _textBox = new TextBox
         {
             BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
             Padding = new Thickness(0),
             MinHeight = 0,
             MinWidth = 0,
@@ -202,7 +202,7 @@ public sealed class ThemedField : UserControl
         _passwordBox = new PasswordBox
         {
             BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
             Padding = new Thickness(0),
             MinHeight = 0,
             MinWidth = 0,
@@ -346,7 +346,7 @@ public sealed class ThemedField : UserControl
 
     private static void OverrideResources(Control el, string prefix, Palette p)
     {
-        var clear = new SolidColorBrush(Colors.Transparent);
+        var clear = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         foreach (var key in new[] { "Background", "BackgroundPointerOver", "BackgroundFocused", "BackgroundDisabled" })
             el.Resources[prefix + key] = clear;
         foreach (var key in new[] { "BorderBrush", "BorderBrushPointerOver", "BorderBrushFocused", "BorderBrushDisabled" })
@@ -518,7 +518,7 @@ public sealed class OutlineButton : UserControl
         _content.Children.Add(_label);
         _root.Child = _content;
         _root.BorderThickness = new Thickness(1);
-        _root.Background = new SolidColorBrush(Colors.Transparent);
+        _root.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         _root.Tapped += (_, _) =>
         {
             if (!_enabled) return;
@@ -585,7 +585,7 @@ public sealed class LinkButton : UserControl
     {
         HorizontalAlignment = HorizontalAlignment.Center;
         IsTabStop = false;
-        _root.Background = new SolidColorBrush(Colors.Transparent);
+        _root.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         _root.Child = _label;
         _root.Tapped += (_, _) =>
         {
