@@ -163,11 +163,15 @@ public sealed partial class MainWindow : Window
 
     private static string WeightKey(FontWeight weight)
     {
-        if (weight.Weight == FontWeights.ExtraBold.Weight) return "extrabold";
-        if (weight.Weight == FontWeights.Bold.Weight) return "bold";
-        if (weight.Weight == FontWeights.SemiBold.Weight) return "semibold";
-        if (weight.Weight == FontWeights.Medium.Weight) return "medium";
-        return "regular";
+        // WinUI font weight values: 400 regular, 500 medium, 600 semibold, 700 bold, 800 extrabold.
+        return weight.Weight switch
+        {
+            800 => "extrabold",
+            700 => "bold",
+            600 => "semibold",
+            500 => "medium",
+            _ => "regular",
+        };
     }
 
     private FontFamily AppFont(string weight) => _lang == "fa"
@@ -279,7 +283,6 @@ public sealed partial class MainWindow : Window
         icon.Stroke = Solid(p.Muted);
         input.Foreground = Solid(p.Text);
         if (input is TextBox textBox) textBox.PlaceholderForeground = Solid(p.Muted);
-        if (input is PasswordBox passwordBox) passwordBox.PlaceholderForeground = Solid(p.Muted);
     }
 
     private void RefreshUi()
