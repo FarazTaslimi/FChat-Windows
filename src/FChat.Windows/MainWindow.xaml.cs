@@ -1,14 +1,14 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using FChat.Windows.Controls;
 using FChat.Windows.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using Windows.Graphics;
-using Windows.System;
 using Windows.UI;
-using Windows.UI.Text;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace FChat.Windows;
@@ -19,41 +19,9 @@ public sealed partial class MainWindow : Window
 
     private static readonly Regex EmailPattern = new(@"^[^\s@]+@[^\s@]+\.[^\s@]+$");
 
-    private static readonly Color Transparent = Color.FromArgb(0, 0, 0, 0);
-    private static readonly Color White = C(0xFFFFFFFF);
-
-    private sealed class Palette
-    {
-        public Color BgTop, BgBottom, BlobA, BlobB, Text, Muted, FieldBg, FieldBorder, Outline, Error;
-    }
-
-    private static readonly Palette Dark = new()
-    {
-        BgTop = C(0xFF0D0926),
-        BgBottom = C(0xFF070512),
-        BlobA = C(0x995B3FD6),
-        BlobB = C(0x802A4BD7),
-        Text = C(0xFFFFFFFF),
-        Muted = C(0xFFA9A6C4),
-        FieldBg = C(0xCC161331),
-        FieldBorder = C(0xFF35315E),
-        Outline = C(0xFF4B4775),
-        Error = C(0xFFFF7A90),
-    };
-
-    private static readonly Palette Light = new()
-    {
-        BgTop = C(0xFFF7F5FF),
-        BgBottom = C(0xFFEAE7FB),
-        BlobA = C(0x99B39DFF),
-        BlobB = C(0x80A5C2FF),
-        Text = C(0xFF17132B),
-        Muted = C(0xFF625E7E),
-        FieldBg = C(0xE6FFFFFF),
-        FieldBorder = C(0xFFD6D0EF),
-        Outline = C(0xFFB9B2DB),
-        Error = C(0xFFC0324A),
-    };
+    // Same breakpoints and scale rule as the Android app.
+    private const double WideBreakpoint = 760;
+    private const double BaseFormWidth = 420;
 
     private readonly Api _api = new();
     private readonly AppStore _store = new();
@@ -62,6 +30,7 @@ public sealed partial class MainWindow : Window
     private Step _step = Step.Email;
     private bool _dark = true;
     private string _lang = "en";
+    private bool _rtl;
     private bool _busy;
     private bool _signupMode;
     private bool _passwordNeeded;
@@ -72,6 +41,118 @@ public sealed partial class MainWindow : Window
     private string? _userName;
     private string? _error;
     private int _cooldown;
+
+    private double _s = 1.0;
+    private double _heroScale = 1.0;
+    private bool _wide;
+    private double _viewportW = 1120;
+    private double _viewportH = 840;
+
+    // Background and page.
+    private readonly LinearGradientBrush _bgBrush = new()
+    {
+        StartPoint = new Windows.Foundation.Point(0, 0),
+        EndPoint = new Windows.Foundation.Point(0, 1),
+    };
+    private readonly GradientStop _bgStop1 = new();
+    private readonly GradientStop _bgStop2 = new();
+    private readonly Canvas _blobLayer = new() { IsHitTestVisible = false };
+    private readonly Ellipse _blobA = new();
+    private readonly Ellipse _blobB = new();
+    private readonly ScrollViewer _scroll = new()
+    {
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+    private readonly Grid _page = new();
+    private readonly StackPanel _pageStack = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Grid _toggleHost = new();
+    private readonly Grid _body = new();
+
+    // Header / hero / footer.
+    private readonly StackPanel _toggles = new()
+    {
+        Orientation = Orientation.Horizontal,
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly Border _langBox = new() { BorderThickness = new Thickness(1) };
+    private readonly Border _enChip = new();
+    private readonly Border _faChip = new();
+    private readonly TextBlock _enLabel = new() { Text = "EN", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+    private readonly TextBlock _faLabel = new() { Text = "فا", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+    private readonly Border _themeButton = new() { BorderThickness = new Thickness(1) };
+    private readonly Icon _sunIcon = new(Design.Icons.Sun);
+    private readonly Icon _moonIcon = new(Design.Icons.Moon);
+    private readonly StackPanel _hero = new() { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Icon _logo = new(Design.Icons.Logo, 13, 86, 64);
+    private readonly TextBlock _titleText = new()
+    {
+        Text = "FChat",
+        FontWeight = Microsoft.UI.Text.FontWeights.ExtraBold,
+        HorizontalAlignment = HorizontalAlignment.Center,
+    };
+    private readonly TextBlock _taglineText = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _footer = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Icon _footerLock = new(Design.Icons.Lock);
+    private readonly TextBlock _footerText = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Icon _footerHeart = new(Design.Icons.Heart);
+
+    // Step host and panels.
+    private readonly StackPanel _stepHost = new() { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _compactStack = new() { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Grid _wideGrid = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _wideRight = new() { Orientation = Orientation.Vertical };
+
+    private readonly StackPanel _loadingPanel = new();
+    private readonly BusySpinner _loadingSpinner = new();
+    private readonly TextBlock _loadingText = new() { HorizontalAlignment = HorizontalAlignment.Center };
+
+    private readonly StackPanel _emailPanel = new();
+    private readonly TextBlock _emailHeading = CenterText(Microsoft.UI.Text.FontWeights.Bold);
+    private readonly TextBlock _emailSub = CenterWrap();
+    private readonly ThemedField _emailField = new(Design.Icons.Mail);
+    private readonly StackPanel _emailPwdGroup = new();
+    private readonly ThemedField _emailPasswordField = new(Design.Icons.Lock);
+    private readonly TextBlock _emailPasswordHint = new() { TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _emailErrorGroup = new();
+    private readonly TextBlock _emailError = CenterWrap();
+    private readonly GradientButton _emailPrimary = new() { ShowArrow = true };
+    private readonly Grid _emailOrGrid = new();
+    private readonly Rectangle _orLine1 = new() { Height = 1, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Rectangle _orLine2 = new() { Height = 1, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _emailOrText = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly OutlineButton _emailSecondary = new(Design.Icons.User);
+
+    private readonly StackPanel _codePanel = new();
+    private readonly TextBlock _codeHeading = CenterText(Microsoft.UI.Text.FontWeights.Bold);
+    private readonly TextBlock _codeSub = CenterWrap();
+    private readonly ThemedField _codeField = new(Design.Icons.Lock, center: true);
+    private readonly StackPanel _codePwdGroup = new();
+    private readonly ThemedField _codePasswordField = new(Design.Icons.Lock);
+    private readonly TextBlock _codePasswordHint = new() { TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _codeErrorGroup = new();
+    private readonly TextBlock _codeError = CenterWrap();
+    private readonly GradientButton _codePrimary = new();
+    private readonly LinkButton _codeEmailButton = new();
+    private readonly LinkButton _codeResendButton = new();
+    private readonly LinkButton _codeBackButton = new();
+
+    private readonly StackPanel _namePanel = new();
+    private readonly TextBlock _nameHeading = CenterText(Microsoft.UI.Text.FontWeights.Bold);
+    private readonly TextBlock _nameSub = CenterWrap();
+    private readonly ThemedField _nameField = new(Design.Icons.User);
+    private readonly StackPanel _nameErrorGroup = new();
+    private readonly TextBlock _nameError = CenterWrap();
+    private readonly GradientButton _namePrimary = new();
+
+    private readonly StackPanel _donePanel = new();
+    private readonly Border _doneBadge = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Icon _doneBadgeIcon = new(Design.Icons.Check);
+    private readonly TextBlock _doneHeading = CenterText(Microsoft.UI.Text.FontWeights.Bold);
+    private readonly TextBlock _doneSub = CenterWrap();
+    private readonly TextBlock _doneNote = CenterWrap();
+    private readonly OutlineButton _signOutButton = new(Design.Icons.User);
 
     public MainWindow()
     {
@@ -85,30 +166,21 @@ public sealed partial class MainWindow : Window
         _userEmail = _store.Email;
         _userName = _store.DisplayName;
 
-        try
-        {
-            var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            const int width = 1080;
-            const int height = 800;
-            AppWindow.Resize(new SizeInt32(width, height));
-            AppWindow.Move(new PointInt32(
-                workArea.X + Math.Max(0, (workArea.Width - width) / 2),
-                workArea.Y + Math.Max(0, (workArea.Height - height) / 2)));
-        }
-        catch
-        {
-            // Keep the default window size if the display API fails.
-        }
+        BuildUi();
+        SizeAndCenterWindow();
 
         Root.SizeChanged += (_, args) =>
         {
-            PageContent.MinHeight = Math.Max(640, args.NewSize.Height);
+            _viewportW = args.NewSize.Width;
+            _viewportH = args.NewSize.Height;
             LayoutBlobs(args.NewSize.Width, args.NewSize.Height);
+            Relayout();
         };
         Root.Loaded += async (_, _) =>
         {
-            ApplyFonts(Root);
+            ApplyFontsTree();
             LayoutBlobs(Root.ActualWidth, Root.ActualHeight);
+            Relayout();
             await RestoreSessionAsync();
         };
         _timer.Tick += (_, _) =>
@@ -118,11 +190,193 @@ public sealed partial class MainWindow : Window
             RefreshUi();
         };
 
-        ApplyTheme();
-        RefreshUi();
+        Relayout();
     }
 
-    private Palette P => _dark ? Dark : Light;
+    private Palette P => _dark ? Design.Dark : Design.Light;
+
+    private static TextBlock CenterText(Microsoft.UI.Text.FontWeight weight) => new()
+    {
+        FontWeight = weight,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        TextAlignment = TextAlignment.Center,
+        TextWrapping = TextWrapping.Wrap,
+    };
+
+    private static TextBlock CenterWrap() => new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        TextAlignment = TextAlignment.Center,
+        TextWrapping = TextWrapping.Wrap,
+    };
+
+    private static FrameworkElement Gap(double height) => new Border { Height = height };
+
+    private void BuildUi()
+    {
+        _bgStop1.Color = P.BgTop;
+        _bgStop2.Color = P.BgBottom;
+        _bgBrush.GradientStops.Add(_bgStop1);
+        _bgBrush.GradientStops.Add(_bgStop2);
+        Root.Background = _bgBrush;
+
+        _blobLayer.Children.Add(_blobA);
+        _blobLayer.Children.Add(_blobB);
+
+        // Language and theme switches.
+        _enChip.Child = _enLabel;
+        _faChip.Child = _faLabel;
+        _enChip.Tapped += (_, _) =>
+        {
+            if (_lang == "en") return;
+            _lang = "en";
+            _store.Lang = "en";
+            RefreshUi();
+        };
+        _faChip.Tapped += (_, _) =>
+        {
+            if (_lang == "fa") return;
+            _lang = "fa";
+            _store.Lang = "fa";
+            RefreshUi();
+        };
+        var langRow = new StackPanel { Orientation = Orientation.Horizontal };
+        langRow.Children.Add(_enChip);
+        langRow.Children.Add(_faChip);
+        _langBox.Child = langRow;
+
+        _themeButton.Tapped += (_, _) =>
+        {
+            _dark = !_dark;
+            _store.Dark = _dark;
+            RefreshUi();
+        };
+        var themeIconHost = new Grid();
+        themeIconHost.Children.Add(_sunIcon);
+        themeIconHost.Children.Add(_moonIcon);
+        _themeButton.Child = themeIconHost;
+
+        _toggles.Children.Add(_langBox);
+        _toggles.Children.Add(_themeButton);
+        _toggleHost.Children.Add(_toggles);
+
+        // Hero.
+        _logo.Shape.Stroke = Design.DiagonalGradient(Design.Accent1, Design.Accent2);
+        _hero.Children.Add(_logo);
+        _hero.Children.Add(_titleText);
+        _hero.Children.Add(_taglineText);
+
+        // Footer.
+        _footer.Children.Add(_footerLock);
+        _footer.Children.Add(_footerText);
+        _footer.Children.Add(_footerHeart);
+
+        // Email field visuals.
+        _emailPasswordField.SetPasswordMode(true);
+        _codePasswordField.SetPasswordMode(true);
+
+        // Enter and edit handlers.
+        _emailField.Submitted += async (_, _) => await StartAsync();
+        _emailPasswordField.Submitted += async (_, _) => await StartAsync();
+        _codeField.Submitted += async (_, _) => await VerifyAsync();
+        _codePasswordField.Submitted += async (_, _) => await SendToEmailAsync();
+        _nameField.Submitted += async (_, _) => await SaveNameAsync();
+
+        _emailField.ValueChanged += (_, _) => ClearErrorOnEdit();
+        _emailPasswordField.ValueChanged += (_, _) => ClearErrorOnEdit();
+        _codePasswordField.ValueChanged += (_, _) => ClearErrorOnEdit();
+        _nameField.ValueChanged += (_, _) => ClearErrorOnEdit();
+        _codeField.ValueChanged += (_, _) => OnCodeChanged();
+
+        _emailPrimary.Click += async (_, _) => await StartAsync();
+        _codePrimary.Click += async (_, _) => await VerifyAsync();
+        _namePrimary.Click += async (_, _) => await SaveNameAsync();
+        _emailSecondary.Click += (_, _) =>
+        {
+            if (_busy) return;
+            _signupMode = !_signupMode;
+            _passwordNeeded = false;
+            _error = null;
+            _emailPasswordField.Text = "";
+            RefreshUi();
+        };
+        _codeEmailButton.Click += async (_, _) => await SendToEmailAsync();
+        _codeResendButton.Click += async (_, _) => await ResendAsync();
+        _codeBackButton.Click += (_, _) =>
+        {
+            if (_busy) return;
+            _step = Step.Email;
+            _error = null;
+            _passwordNeeded = false;
+            _codeField.Text = "";
+            _codePasswordField.Text = "";
+            RefreshUi();
+        };
+        _signOutButton.Click += async (_, _) => await SignOutAsync();
+
+        // Or divider.
+        _emailOrGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _emailOrGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _emailOrGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(_orLine1, 0);
+        Grid.SetColumn(_emailOrText, 1);
+        Grid.SetColumn(_orLine2, 2);
+        _emailOrGrid.Children.Add(_orLine1);
+        _emailOrGrid.Children.Add(_emailOrText);
+        _emailOrGrid.Children.Add(_orLine2);
+
+        // Done badge.
+        _doneBadgeIcon.SetBrush(Design.Solid(Design.White));
+        _doneBadge.Child = _doneBadgeIcon;
+
+        // Step panels.
+        _loadingPanel.HorizontalAlignment = HorizontalAlignment.Center;
+        _emailPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _codePanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _namePanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _donePanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _stepHost.Children.Add(_loadingPanel);
+        _stepHost.Children.Add(_emailPanel);
+        _stepHost.Children.Add(_codePanel);
+        _stepHost.Children.Add(_namePanel);
+        _stepHost.Children.Add(_donePanel);
+
+        // Page structure.
+        _pageStack.Children.Add(_toggleHost);
+        _pageStack.Children.Add(_body);
+        _page.Children.Add(_pageStack);
+        _scroll.Content = _page;
+
+        Root.Children.Add(_blobLayer);
+        Root.Children.Add(_scroll);
+    }
+
+    private void SizeAndCenterWindow()
+    {
+        try
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            var dpi = GetDpiForWindow(hwnd);
+            if (dpi == 0) dpi = 96;
+            var factor = dpi / 96.0;
+            var width = (int)Math.Round(1120 * factor);
+            var height = (int)Math.Round(900 * factor);
+            var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            width = Math.Min(width, Math.Max(400, workArea.Width - 40));
+            height = Math.Min(height, Math.Max(400, workArea.Height - 40));
+            AppWindow.Resize(new SizeInt32(width, height));
+            AppWindow.Move(new PointInt32(
+                workArea.X + Math.Max(0, (workArea.Width - width) / 2),
+                workArea.Y + Math.Max(0, (workArea.Height - height) / 2)));
+        }
+        catch
+        {
+            // Keep the default window size if the display API fails.
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     // Same proportions as the Android screen: two soft blobs behind the content.
     private void LayoutBlobs(double w, double h)
@@ -130,15 +384,342 @@ public sealed partial class MainWindow : Window
         if (w <= 0 || h <= 0) return;
         const double radiusA = 0.65;
         const double radiusB = 0.72;
-        BlobA.Width = BlobA.Height = w * radiusA * 2;
-        Canvas.SetLeft(BlobA, w * 0.08 - w * radiusA);
-        Canvas.SetTop(BlobA, h * 0.10 - w * radiusA);
-        BlobB.Width = BlobB.Height = w * radiusB * 2;
-        Canvas.SetLeft(BlobB, w * 0.95 - w * radiusB);
-        Canvas.SetTop(BlobB, h * 0.92 - w * radiusB);
+        _blobA.Width = _blobA.Height = w * radiusA * 2;
+        Canvas.SetLeft(_blobA, w * 0.08 - w * radiusA);
+        Canvas.SetTop(_blobA, h * 0.10 - w * radiusA);
+        _blobB.Width = _blobB.Height = w * radiusB * 2;
+        Canvas.SetLeft(_blobB, w * 0.95 - w * radiusB);
+        Canvas.SetTop(_blobB, h * 0.92 - w * radiusB);
     }
 
-    // Custom fonts in Assets/Fonts (same files as the Android app).
+    // Compute breakpoints, scale and layout for the current window size.
+    private void Relayout()
+    {
+        if (_viewportW <= 0 || _viewportH <= 0) return;
+
+        _wide = _viewportW >= WideBreakpoint;
+        _s = _wide
+            ? Math.Clamp(Math.Min(_viewportW / 820.0, _viewportH / 700.0), 1.0, 1.35)
+            : 1.0;
+        _heroScale = _wide ? _s * 1.3 : 1.0;
+
+        var s = _s;
+        var formWidth = _wide ? BaseFormWidth * s : Math.Min(BaseFormWidth, Math.Max(240.0, _viewportW - 52.0));
+        var hPad = _wide ? 48 * s : 26.0;
+        var vPad = _wide ? 28 * s : 16.0;
+
+        _page.Padding = new Thickness(hPad, vPad, hPad, vPad);
+        _page.MinHeight = _viewportH;
+        _pageStack.Spacing = _wide ? 18 * s : 14 * s;
+
+        if (_wide)
+        {
+            _toggleHost.Width = double.NaN;
+            _toggleHost.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
+        else
+        {
+            _toggleHost.Width = formWidth;
+            _toggleHost.HorizontalAlignment = HorizontalAlignment.Center;
+        }
+
+        _compactStack.Children.Clear();
+        _wideRight.Children.Clear();
+        _wideGrid.Children.Clear();
+        _wideGrid.ColumnDefinitions.Clear();
+        _body.Children.Clear();
+
+        if (_wide)
+        {
+            _wideGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _wideGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _wideGrid.ColumnSpacing = 44 * s;
+
+            Grid.SetColumn(_hero, 0);
+            _hero.HorizontalAlignment = HorizontalAlignment.Center;
+            _hero.VerticalAlignment = VerticalAlignment.Center;
+            _wideGrid.Children.Add(_hero);
+
+            _wideRight.Width = formWidth;
+            _wideRight.VerticalAlignment = VerticalAlignment.Center;
+            _wideRight.Children.Add(_stepHost);
+            _wideRight.Children.Add(Gap(26 * s));
+            _wideRight.Children.Add(_footer);
+            Grid.SetColumn(_wideRight, 1);
+            _wideGrid.Children.Add(_wideRight);
+
+            _body.Children.Add(_wideGrid);
+        }
+        else
+        {
+            _compactStack.Width = formWidth;
+            _hero.HorizontalAlignment = HorizontalAlignment.Center;
+            _hero.VerticalAlignment = VerticalAlignment.Center;
+            _compactStack.Children.Add(_hero);
+            _compactStack.Children.Add(Gap(30 * s));
+            _compactStack.Children.Add(_stepHost);
+            _compactStack.Children.Add(Gap(26 * s));
+            _compactStack.Children.Add(_footer);
+
+            _body.Children.Add(_compactStack);
+        }
+
+        BuildPanels(s);
+        RefreshUi();
+    }
+
+    private void BuildPanels(double s)
+    {
+        _loadingPanel.Children.Clear();
+        _loadingPanel.Children.Add(_loadingSpinner);
+        _loadingPanel.Children.Add(Gap(14 * s));
+        _loadingPanel.Children.Add(_loadingText);
+        _loadingPanel.Children.Add(Gap(10 * s));
+
+        _emailPwdGroup.Children.Clear();
+        _emailPwdGroup.Children.Add(Gap(12 * s));
+        _emailPwdGroup.Children.Add(_emailPasswordField);
+        _emailPwdGroup.Children.Add(Gap(8 * s));
+        _emailPwdGroup.Children.Add(_emailPasswordHint);
+
+        _emailErrorGroup.Children.Clear();
+        _emailErrorGroup.Children.Add(Gap(10 * s));
+        _emailErrorGroup.Children.Add(_emailError);
+
+        _emailPanel.Children.Clear();
+        _emailPanel.Children.Add(_emailHeading);
+        _emailPanel.Children.Add(Gap(8 * s));
+        _emailPanel.Children.Add(_emailSub);
+        _emailPanel.Children.Add(Gap(26 * s));
+        _emailPanel.Children.Add(_emailField);
+        _emailPanel.Children.Add(_emailPwdGroup);
+        _emailPanel.Children.Add(_emailErrorGroup);
+        _emailPanel.Children.Add(Gap(20 * s));
+        _emailPanel.Children.Add(_emailPrimary);
+        _emailPanel.Children.Add(Gap(18 * s));
+        _emailPanel.Children.Add(_emailOrGrid);
+        _emailPanel.Children.Add(Gap(18 * s));
+        _emailPanel.Children.Add(_emailSecondary);
+
+        _codePwdGroup.Children.Clear();
+        _codePwdGroup.Children.Add(Gap(12 * s));
+        _codePwdGroup.Children.Add(_codePasswordField);
+        _codePwdGroup.Children.Add(Gap(8 * s));
+        _codePwdGroup.Children.Add(_codePasswordHint);
+
+        _codeErrorGroup.Children.Clear();
+        _codeErrorGroup.Children.Add(Gap(10 * s));
+        _codeErrorGroup.Children.Add(_codeError);
+
+        _codePanel.Children.Clear();
+        _codePanel.Children.Add(_codeHeading);
+        _codePanel.Children.Add(Gap(8 * s));
+        _codePanel.Children.Add(_codeSub);
+        _codePanel.Children.Add(Gap(24 * s));
+        _codePanel.Children.Add(_codeField);
+        _codePanel.Children.Add(_codePwdGroup);
+        _codePanel.Children.Add(_codeErrorGroup);
+        _codePanel.Children.Add(Gap(20 * s));
+        _codePanel.Children.Add(_codePrimary);
+        _codePanel.Children.Add(Gap(10 * s));
+        _codePanel.Children.Add(_codeEmailButton);
+        _codePanel.Children.Add(_codeResendButton);
+        _codePanel.Children.Add(Gap(2 * s));
+        _codePanel.Children.Add(_codeBackButton);
+
+        _nameErrorGroup.Children.Clear();
+        _nameErrorGroup.Children.Add(Gap(10 * s));
+        _nameErrorGroup.Children.Add(_nameError);
+
+        _namePanel.Children.Clear();
+        _namePanel.Children.Add(_nameHeading);
+        _namePanel.Children.Add(Gap(8 * s));
+        _namePanel.Children.Add(_nameSub);
+        _namePanel.Children.Add(Gap(24 * s));
+        _namePanel.Children.Add(_nameField);
+        _namePanel.Children.Add(_nameErrorGroup);
+        _namePanel.Children.Add(Gap(20 * s));
+        _namePanel.Children.Add(_namePrimary);
+
+        _donePanel.Children.Clear();
+        _donePanel.Children.Add(_doneBadge);
+        _donePanel.Children.Add(Gap(22 * s));
+        _donePanel.Children.Add(_doneHeading);
+        _donePanel.Children.Add(Gap(8 * s));
+        _donePanel.Children.Add(_doneSub);
+        _donePanel.Children.Add(Gap(8 * s));
+        _donePanel.Children.Add(_doneNote);
+        _donePanel.Children.Add(Gap(26 * s));
+        _donePanel.Children.Add(_signOutButton);
+    }
+
+    private void ClearErrorOnEdit()
+    {
+        if (_error == null) return;
+        _error = null;
+        RefreshUi();
+    }
+
+    private void OnCodeChanged()
+    {
+        var digits = new string(_codeField.Text.Where(char.IsDigit).ToArray());
+        if (digits.Length > 6) digits = digits[..6];
+        if (digits != _codeField.Text) _codeField.Text = digits;
+        if (_error != null)
+        {
+            _error = null;
+            RefreshUi();
+        }
+    }
+
+    // Colors, sizes and fonts for the current theme, language and scale.
+    private void ApplyStyle()
+    {
+        var p = P;
+        var s = _s;
+        var heroScale = _heroScale;
+
+        _bgStop1.Color = p.BgTop;
+        _bgStop2.Color = p.BgBottom;
+        _blobA.Fill = Design.Radial(p.BlobA);
+        _blobB.Fill = Design.Radial(p.BlobB);
+
+        // Hero.
+        _logo.SetSize(86 * heroScale, 64 * heroScale);
+        _titleText.Foreground = Design.Solid(p.Text);
+        _titleText.FontSize = 40 * heroScale;
+        _titleText.CharacterSpacing = 12;
+        _titleText.Margin = new Thickness(0, 10 * heroScale, 0, 0);
+        _taglineText.Foreground = Design.Solid(p.Muted);
+        _taglineText.FontSize = 14 * heroScale;
+        _taglineText.CharacterSpacing = 29;
+        _taglineText.Margin = new Thickness(0, 4 * heroScale, 0, 0);
+
+        // Language and theme switches.
+        _toggles.Spacing = 8 * s;
+        _toggles.HorizontalAlignment = _rtl ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        _langBox.CornerRadius = new CornerRadius(19 * s);
+        _langBox.Padding = new Thickness(3 * s);
+        _langBox.Background = Design.Solid(p.FieldBg);
+        _langBox.BorderBrush = Design.Solid(p.FieldBorder);
+        _enChip.CornerRadius = new CornerRadius(15 * s);
+        _faChip.CornerRadius = new CornerRadius(15 * s);
+        _enChip.Padding = _faChip.Padding = new Thickness(13 * s, 6 * s, 13 * s, 6 * s);
+        _enChip.Background = _lang == "en"
+            ? Design.HorizontalGradient(p.AccentStart, p.AccentEnd)
+            : Design.Solid(Color.FromArgb(0, 0, 0, 0));
+        _faChip.Background = _lang == "fa"
+            ? Design.HorizontalGradient(p.AccentStart, p.AccentEnd)
+            : Design.Solid(Color.FromArgb(0, 0, 0, 0));
+        _enLabel.FontSize = 12 * s;
+        _faLabel.FontSize = 12 * s;
+        _enLabel.Foreground = Design.Solid(_lang == "en" ? Design.White : p.Muted);
+        _faLabel.Foreground = Design.Solid(_lang == "fa" ? Design.White : p.Muted);
+        _enLabel.FontFamily = Design.Font("en", "semibold");
+        _faLabel.FontFamily = Design.Font("fa", "semibold");
+        _themeButton.Width = _themeButton.Height = 38 * s;
+        _themeButton.CornerRadius = new CornerRadius(19 * s);
+        _themeButton.Background = Design.Solid(p.FieldBg);
+        _themeButton.BorderBrush = Design.Solid(p.FieldBorder);
+        _sunIcon.SetSize(17 * s);
+        _moonIcon.SetSize(17 * s);
+        _sunIcon.SetBrush(Design.Solid(p.Text));
+        _moonIcon.SetBrush(Design.Solid(p.Text));
+        _sunIcon.Visibility = _dark ? Visibility.Visible : Visibility.Collapsed;
+        _moonIcon.Visibility = _dark ? Visibility.Collapsed : Visibility.Visible;
+
+        // Loading.
+        _loadingSpinner.SetSize(28 * s);
+        _loadingSpinner.SetBrush(Design.Solid(p.AccentStart));
+        _loadingSpinner.IsActive = true;
+        _loadingText.Foreground = Design.Solid(p.Muted);
+        _loadingText.FontSize = 14 * s;
+
+        // Email step text.
+        _emailHeading.Foreground = Design.Solid(p.Text);
+        _emailHeading.FontSize = 27 * s;
+        _emailSub.Foreground = Design.Solid(p.Muted);
+        _emailSub.FontSize = 15 * s;
+        _emailError.Foreground = Design.Solid(p.Error);
+        _emailError.FontSize = 13 * s;
+        _emailPasswordHint.Foreground = Design.Solid(p.Muted);
+        _emailPasswordHint.FontSize = 12 * s;
+        _emailPasswordHint.Margin = new Thickness(2 * s, 0, 2 * s, 0);
+        _emailPasswordHint.TextAlignment = _rtl ? TextAlignment.Right : TextAlignment.Left;
+        _emailOrText.Foreground = Design.Solid(p.Muted);
+        _emailOrText.FontSize = 13 * s;
+        _emailOrText.Margin = new Thickness(14 * s, 0, 14 * s, 0);
+        _orLine1.Fill = Design.Solid(Design.WithAlpha(p.Outline, 0.55));
+        _orLine2.Fill = Design.Solid(Design.WithAlpha(p.Outline, 0.55));
+
+        // Code step text.
+        _codeHeading.Foreground = Design.Solid(p.Text);
+        _codeHeading.FontSize = 25 * s;
+        _codeSub.Foreground = Design.Solid(p.Muted);
+        _codeSub.FontSize = 14 * s;
+        _codeError.Foreground = Design.Solid(p.Error);
+        _codeError.FontSize = 13 * s;
+        _codePasswordHint.Foreground = Design.Solid(p.Muted);
+        _codePasswordHint.FontSize = 12 * s;
+        _codePasswordHint.Margin = new Thickness(2 * s, 0, 2 * s, 0);
+        _codePasswordHint.TextAlignment = _rtl ? TextAlignment.Right : TextAlignment.Left;
+
+        // Name step text.
+        _nameHeading.Foreground = Design.Solid(p.Text);
+        _nameHeading.FontSize = 25 * s;
+        _nameSub.Foreground = Design.Solid(p.Muted);
+        _nameSub.FontSize = 14 * s;
+        _nameError.Foreground = Design.Solid(p.Error);
+        _nameError.FontSize = 13 * s;
+
+        // Done step text.
+        _doneBadge.Width = _doneBadge.Height = 78 * s;
+        _doneBadge.CornerRadius = new CornerRadius(39 * s);
+        _doneBadge.Background = Design.DiagonalGradient(p.AccentStart, p.AccentEnd);
+        _doneBadgeIcon.SetSize(38 * s);
+        _doneHeading.Foreground = Design.Solid(p.Text);
+        _doneHeading.FontSize = 27 * s;
+        _doneSub.Foreground = Design.Solid(p.Muted);
+        _doneSub.FontSize = 15 * s;
+        _doneNote.Foreground = Design.Solid(p.Muted);
+        _doneNote.FontSize = 13 * s;
+
+        // Footer.
+        _footer.Spacing = 7 * s;
+        _footerLock.SetSize(15 * s);
+        _footerHeart.SetSize(15 * s);
+        _footerLock.SetBrush(Design.Solid(p.Muted));
+        _footerHeart.SetBrush(Design.Solid(p.AccentStart));
+        _footerText.Foreground = Design.Solid(p.Muted);
+        _footerText.FontSize = 12 * s;
+
+        // Custom input and button controls.
+        _emailField.Apply(p, s, _rtl);
+        _emailPasswordField.Apply(p, s, _rtl);
+        _codeField.Apply(p, s, _rtl);
+        _codePasswordField.Apply(p, s, _rtl);
+        _nameField.Apply(p, s, _rtl);
+        _emailPrimary.Apply(p, s, _rtl);
+        _codePrimary.Apply(p, s, _rtl);
+        _namePrimary.Apply(p, s, _rtl);
+        _emailSecondary.Apply(p, s);
+        _signOutButton.Apply(p, s);
+        _codeEmailButton.Apply(p, s);
+        _codeResendButton.Apply(p, s);
+        _codeBackButton.Apply(p, s);
+
+        ApplyFontsTree();
+    }
+
+    // Custom fonts bundled in Assets/Fonts. The Android app uses the same files.
+    private void ApplyFontsTree()
+    {
+        if (Root.XamlRoot == null) return;
+        ApplyFonts(Root);
+        _enLabel.FontFamily = Design.Font("en", "semibold");
+        _faLabel.FontFamily = Design.Font("fa", "semibold");
+    }
+
     private void ApplyFonts(DependencyObject node)
     {
         var count = VisualTreeHelper.GetChildrenCount(node);
@@ -148,7 +729,7 @@ public sealed partial class MainWindow : Window
             switch (child)
             {
                 case TextBlock tb when tb.Name != "EnglishLabel" && tb.Name != "PersianLabel":
-                    tb.FontFamily = AppFont(WeightKey(tb.FontWeight));
+                    tb.FontFamily = AppFont(Design.WeightKey(tb.FontWeight));
                     break;
                 case TextBox box:
                     box.FontFamily = AppFont("regular");
@@ -161,225 +742,85 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private static string WeightKey(FontWeight weight)
-    {
-        // WinUI font weight values: 400 regular, 500 medium, 600 semibold, 700 bold, 800 extrabold.
-        return weight.Weight switch
-        {
-            800 => "extrabold",
-            700 => "bold",
-            600 => "semibold",
-            500 => "medium",
-            _ => "regular",
-        };
-    }
-
-    private FontFamily AppFont(string weight) => _lang == "fa"
-        ? new FontFamily($"ms-appx:///Assets/Fonts/vazirmatn_{weight}.ttf#Vazirmatn")
-        : new FontFamily($"ms-appx:///Assets/Fonts/inter_{weight}.ttf#Inter");
-
-    private static Color C(uint argb) =>
-        Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
-
-    private static Color WithAlpha(Color color, double alpha) =>
-        Color.FromArgb((byte)(255 * alpha), color.R, color.G, color.B);
-
-    private static SolidColorBrush Solid(Color color) => new(color);
-
-    private static RadialGradientBrush Radial(Color color)
-    {
-        var brush = new RadialGradientBrush();
-        brush.GradientStops.Add(new GradientStop { Color = color, Offset = 0 });
-        brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, color.R, color.G, color.B), Offset = 1 });
-        return brush;
-    }
-
-    private static LinearGradientBrush AccentBrush()
-    {
-        var brush = new LinearGradientBrush
-        {
-            StartPoint = new global::Windows.Foundation.Point(0, 0),
-            EndPoint = new global::Windows.Foundation.Point(1, 0),
-        };
-        brush.GradientStops.Add(new GradientStop { Color = C(0xFF8B5CF6), Offset = 0 });
-        brush.GradientStops.Add(new GradientStop { Color = C(0xFF3B82F6), Offset = 1 });
-        return brush;
-    }
-
-    private void ApplyTheme()
-    {
-        Root.RequestedTheme = _dark ? ElementTheme.Dark : ElementTheme.Light;
-        var p = P;
-
-        BgStop1.Color = p.BgTop;
-        BgStop2.Color = p.BgBottom;
-        BlobA.Fill = Radial(p.BlobA);
-        BlobB.Fill = Radial(p.BlobB);
-
-        TitleText.Foreground = Solid(p.Text);
-        TaglineText.Foreground = Solid(p.Muted);
-        LoadingText.Foreground = Solid(p.Muted);
-        LoadingRing.Foreground = Solid(C(0xFF8B5CF6));
-
-        EmailHeading.Foreground = Solid(p.Text);
-        CodeHeading.Foreground = Solid(p.Text);
-        NameHeading.Foreground = Solid(p.Text);
-        DoneHeading.Foreground = Solid(p.Text);
-        EmailSub.Foreground = Solid(p.Muted);
-        CodeSub.Foreground = Solid(p.Muted);
-        NameSub.Foreground = Solid(p.Muted);
-        DoneSub.Foreground = Solid(p.Muted);
-        DoneNote.Foreground = Solid(p.Muted);
-        DoneBadgeIcon.Stroke = Solid(White);
-
-        EmailError.Foreground = Solid(p.Error);
-        CodeError.Foreground = Solid(p.Error);
-        NameError.Foreground = Solid(p.Error);
-        EmailPasswordHint.Foreground = Solid(p.Muted);
-        CodePasswordHint.Foreground = Solid(p.Muted);
-        EmailOrText.Foreground = Solid(p.Muted);
-        EmailOrLine1.Fill = Solid(WithAlpha(p.Outline, 0.55));
-        EmailOrLine2.Fill = Solid(WithAlpha(p.Outline, 0.55));
-
-        FooterText.Foreground = Solid(p.Muted);
-        FooterLock.Stroke = Solid(p.Muted);
-        FooterHeart.Stroke = Solid(C(0xFF8B5CF6));
-
-        LangBox.Background = Solid(p.FieldBg);
-        LangBox.BorderBrush = Solid(p.FieldBorder);
-        ThemeButton.Background = Solid(p.FieldBg);
-        ThemeButton.BorderBrush = Solid(p.FieldBorder);
-        ThemeSun.Stroke = Solid(p.Text);
-        ThemeMoon.Stroke = Solid(p.Text);
-
-        StyleField(EmailFieldBox, EmailFieldIcon, EmailInput, p);
-        StyleField(EmailPasswordBox, EmailPasswordIcon, EmailPasswordInput, p);
-        StyleField(CodeFieldBox, CodeFieldIcon, CodeInput, p);
-        StyleField(CodePasswordBox, CodePasswordIcon, CodePasswordInput, p);
-        StyleField(NameFieldBox, NameFieldIcon, NameInput, p);
-
-        EmailSecondary.Background = Solid(Transparent);
-        EmailSecondary.BorderBrush = Solid(p.Outline);
-        EmailSecondaryLabel.Foreground = Solid(p.Text);
-        EmailSecondaryIcon.Stroke = Solid(p.Text);
-
-        SignOutButton.Background = Solid(Transparent);
-        SignOutButton.BorderBrush = Solid(p.Outline);
-        SignOutLabel.Foreground = Solid(p.Text);
-        SignOutIcon.Stroke = Solid(p.Text);
-
-        CodeEmailButton.Background = Solid(Transparent);
-        CodeResendButton.Background = Solid(Transparent);
-        CodeBackButton.Background = Solid(Transparent);
-        CodeEmailLabel.Foreground = Solid(p.Muted);
-        CodeResendLabel.Foreground = Solid(p.Muted);
-        CodeBackLabel.Foreground = Solid(p.Muted);
-    }
-
-    private void StyleField(Border box, Path icon, Control input, Palette p)
-    {
-        box.Background = Solid(p.FieldBg);
-        box.BorderBrush = Solid(p.FieldBorder);
-        icon.Stroke = Solid(p.Muted);
-        input.Foreground = Solid(p.Text);
-        if (input is TextBox textBox) textBox.PlaceholderForeground = Solid(p.Muted);
-    }
+    private FontFamily AppFont(string weight) => Design.Font(_lang, weight);
 
     private void RefreshUi()
     {
         var t = Loc.For(_lang);
-        var rtl = _lang == "fa";
-        PageContent.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        var p = P;
+        _rtl = _lang == "fa";
+        _page.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
-        EmailPrimaryArrow.RenderTransform = rtl
-            ? new ScaleTransform { ScaleX = -1, CenterX = 12, CenterY = 12 }
-            : null;
+        _taglineText.Text = t.Tagline;
+        _emailHeading.Text = _signupMode ? t.CreateTitle : t.WelcomeBack;
+        _emailSub.Text = _signupMode ? t.CreateSub : t.SignInSub;
+        _emailField.Placeholder = t.EmailLabel;
+        _emailPasswordField.Placeholder = t.PasswordLabel;
+        _emailPasswordHint.Text = t.NeedPassword;
+        _emailPrimary.Label = t.ContinueLabel;
+        _emailOrText.Text = t.OrLabel;
+        _emailSecondary.Label = _signupMode ? t.SignInBtn : t.CreateBtn;
+        _emailError.Text = _error ?? "";
 
-        TaglineText.Text = t.Tagline;
-        EmailHeading.Text = _signupMode ? t.CreateTitle : t.WelcomeBack;
-        EmailSub.Text = _signupMode ? t.CreateSub : t.SignInSub;
-        EmailInput.PlaceholderText = t.EmailLabel;
-        EmailPasswordInput.PlaceholderText = t.PasswordLabel;
-        EmailPasswordHint.Text = t.NeedPassword;
-        EmailPrimaryLabel.Text = t.ContinueLabel;
-        EmailOrText.Text = t.OrLabel;
-        EmailSecondaryLabel.Text = _signupMode ? t.SignInBtn : t.CreateBtn;
-        EmailError.Text = _error ?? "";
+        _codeHeading.Text = t.CodeTitle;
+        _codeSub.Text = _delivery == "session" ? t.CodeSentSession : string.Format(t.CodeSentEmail, _email);
+        _codeField.Placeholder = t.CodeLabel;
+        _codePasswordField.Placeholder = t.PasswordLabel;
+        _codePasswordHint.Text = t.NeedPassword;
+        _codePrimary.Label = t.VerifyBtn;
+        _codeEmailButton.Label = t.SendEmail;
+        _codeResendButton.Label = _cooldown > 0 ? string.Format(t.ResendIn, _cooldown) : t.Resend;
+        _codeBackButton.Label = t.ChangeEmail;
+        _codeError.Text = _error ?? "";
 
-        CodeHeading.Text = t.CodeTitle;
-        CodeSub.Text = _delivery == "session" ? t.CodeSentSession : string.Format(t.CodeSentEmail, _email);
-        CodeInput.PlaceholderText = t.CodeLabel;
-        CodePasswordInput.PlaceholderText = t.PasswordLabel;
-        CodePasswordHint.Text = t.NeedPassword;
-        CodePrimaryLabel.Text = t.VerifyBtn;
-        CodeEmailLabel.Text = t.SendEmail;
-        CodeResendLabel.Text = _cooldown > 0 ? string.Format(t.ResendIn, _cooldown) : t.Resend;
-        CodeBackLabel.Text = t.ChangeEmail;
-        CodeError.Text = _error ?? "";
+        _nameHeading.Text = t.NameTitle;
+        _nameSub.Text = t.NameSub;
+        _nameField.Placeholder = t.NameLabel;
+        _namePrimary.Label = t.ContinueLabel;
+        _nameError.Text = _error ?? "";
 
-        NameHeading.Text = t.NameTitle;
-        NameSub.Text = t.NameSub;
-        NameInput.PlaceholderText = t.NameLabel;
-        NamePrimaryLabel.Text = t.ContinueLabel;
-        NameError.Text = _error ?? "";
-
-        DoneHeading.Text = t.DoneTitle;
-        DoneSub.Text = string.Format(
+        _doneHeading.Text = t.DoneTitle;
+        _doneSub.Text = string.Format(
             t.SignedInAs,
             !string.IsNullOrWhiteSpace(_userName) ? _userName : (_userEmail ?? ""));
-        DoneNote.Text = t.NextNote;
-        SignOutLabel.Text = t.Logout;
+        _doneNote.Text = t.NextNote;
+        _signOutButton.Label = t.Logout;
 
-        LoadingText.Text = t.Checking;
-        FooterText.Text = t.SafeNote;
+        _loadingText.Text = t.Checking;
+        _footerText.Text = t.SafeNote;
 
-        EmailPanel.Visibility = _step == Step.Email ? Visibility.Visible : Visibility.Collapsed;
-        CodePanel.Visibility = _step == Step.Code ? Visibility.Visible : Visibility.Collapsed;
-        NamePanel.Visibility = _step == Step.Name ? Visibility.Visible : Visibility.Collapsed;
-        DonePanel.Visibility = _step == Step.Done ? Visibility.Visible : Visibility.Collapsed;
-        LoadingPanel.Visibility = _step == Step.Loading ? Visibility.Visible : Visibility.Collapsed;
-        FooterPanel.Visibility = _step == Step.Loading ? Visibility.Collapsed : Visibility.Visible;
+        _loadingPanel.Visibility = _step == Step.Loading ? Visibility.Visible : Visibility.Collapsed;
+        _emailPanel.Visibility = _step == Step.Email ? Visibility.Visible : Visibility.Collapsed;
+        _codePanel.Visibility = _step == Step.Code ? Visibility.Visible : Visibility.Collapsed;
+        _namePanel.Visibility = _step == Step.Name ? Visibility.Visible : Visibility.Collapsed;
+        _donePanel.Visibility = _step == Step.Done ? Visibility.Visible : Visibility.Collapsed;
+        _footer.Visibility = _step == Step.Loading ? Visibility.Collapsed : Visibility.Visible;
 
         var emailPassword = _passwordNeeded && _step == Step.Email;
         var codePassword = _passwordNeeded && _step == Step.Code;
-        EmailPasswordBox.Visibility = emailPassword ? Visibility.Visible : Visibility.Collapsed;
-        EmailPasswordHint.Visibility = EmailPasswordBox.Visibility;
-        CodePasswordBox.Visibility = codePassword ? Visibility.Visible : Visibility.Collapsed;
-        CodePasswordHint.Visibility = CodePasswordBox.Visibility;
+        _emailPwdGroup.Visibility = emailPassword ? Visibility.Visible : Visibility.Collapsed;
+        _codePwdGroup.Visibility = codePassword ? Visibility.Visible : Visibility.Collapsed;
 
-        EmailError.Visibility = _error != null && _step == Step.Email ? Visibility.Visible : Visibility.Collapsed;
-        CodeError.Visibility = _error != null && _step == Step.Code ? Visibility.Visible : Visibility.Collapsed;
-        NameError.Visibility = _error != null && _step == Step.Name ? Visibility.Visible : Visibility.Collapsed;
+        _emailErrorGroup.Visibility = _error != null && _step == Step.Email ? Visibility.Visible : Visibility.Collapsed;
+        _codeErrorGroup.Visibility = _error != null && _step == Step.Code ? Visibility.Visible : Visibility.Collapsed;
+        _nameErrorGroup.Visibility = _error != null && _step == Step.Name ? Visibility.Visible : Visibility.Collapsed;
 
         var sessionDelivery = _delivery == "session";
-        CodeEmailButton.Visibility = sessionDelivery ? Visibility.Visible : Visibility.Collapsed;
-        CodeResendButton.Visibility = sessionDelivery ? Visibility.Collapsed : Visibility.Visible;
+        _codeEmailButton.Visibility = sessionDelivery ? Visibility.Visible : Visibility.Collapsed;
+        _codeResendButton.Visibility = sessionDelivery ? Visibility.Collapsed : Visibility.Visible;
 
-        var primaryOpacity = _busy ? 0.6 : 1.0;
-        EmailPrimary.Opacity = primaryOpacity;
-        CodePrimary.Opacity = primaryOpacity;
-        NamePrimary.Opacity = primaryOpacity;
+        _emailPrimary.IsBusy = _busy;
+        _codePrimary.IsBusy = _busy;
+        _namePrimary.IsBusy = _busy;
+        _emailPrimary.Enabled = !_busy;
+        _codePrimary.Enabled = !_busy;
+        _namePrimary.Enabled = !_busy;
+        _emailSecondary.Enabled = !_busy;
+        _codeResendButton.Enabled = !_busy && _cooldown == 0;
+        _codeEmailButton.Enabled = !_busy;
+        _codeBackButton.Enabled = !_busy;
+        _signOutButton.Enabled = !_busy;
 
-        EmailSecondary.IsEnabled = !_busy;
-        CodeResendButton.IsEnabled = !_busy && _cooldown == 0;
-        CodeEmailButton.IsEnabled = !_busy;
-        CodeBackButton.IsEnabled = !_busy;
-        SignOutButton.IsEnabled = !_busy;
-        EmailInput.IsEnabled = !_busy;
-        EmailPasswordInput.IsEnabled = !_busy;
-        CodeInput.IsEnabled = !_busy;
-        CodePasswordInput.IsEnabled = !_busy;
-        NameInput.IsEnabled = !_busy;
-
-        EnglishButton.Background = _lang == "en" ? AccentBrush() : Solid(Transparent);
-        PersianButton.Background = _lang == "fa" ? AccentBrush() : Solid(Transparent);
-        EnglishLabel.Foreground = Solid(_lang == "en" ? White : p.Muted);
-        PersianLabel.Foreground = Solid(_lang == "fa" ? White : p.Muted);
-        ThemeSun.Visibility = _dark ? Visibility.Visible : Visibility.Collapsed;
-        ThemeMoon.Visibility = _dark ? Visibility.Collapsed : Visibility.Visible;
-
-        if (Root.XamlRoot != null) ApplyFonts(Root);
+        ApplyStyle();
     }
 
     private string Describe(ApiException ex)
@@ -452,14 +893,14 @@ public sealed partial class MainWindow : Window
     {
         if (_busy) return;
         var t = Loc.For(_lang);
-        var clean = EmailInput.Text.Trim();
+        var clean = _emailField.Text.Trim();
         if (!EmailPattern.IsMatch(clean))
         {
             _error = t.InvalidEmail;
             RefreshUi();
             return;
         }
-        var password = _passwordNeeded ? EmailPasswordInput.Password : "";
+        var password = _passwordNeeded ? _emailPasswordField.Text : "";
         _busy = true;
         _error = null;
         RefreshUi();
@@ -469,9 +910,9 @@ public sealed partial class MainWindow : Window
             var result = await _api.StartAsync(clean, delivery, password);
             _email = clean;
             _delivery = result.DeliveredTo;
-            CodeInput.Text = "";
-            EmailPasswordInput.Password = "";
-            CodePasswordInput.Password = "";
+            _codeField.Text = "";
+            _emailPasswordField.Text = "";
+            _codePasswordField.Text = "";
             _passwordNeeded = false;
             _step = Step.Code;
             _store.Email = clean;
@@ -514,7 +955,7 @@ public sealed partial class MainWindow : Window
     private async Task SendToEmailAsync()
     {
         if (_busy) return;
-        var password = CodePasswordInput.Password;
+        var password = _codePasswordField.Text;
         _busy = true;
         _error = null;
         RefreshUi();
@@ -522,7 +963,7 @@ public sealed partial class MainWindow : Window
         {
             var result = await _api.ResendAsync(_email, "email", password);
             _delivery = result.DeliveredTo;
-            CodePasswordInput.Password = "";
+            _codePasswordField.Text = "";
             _passwordNeeded = false;
             StartCooldown();
         }
@@ -541,7 +982,7 @@ public sealed partial class MainWindow : Window
     {
         if (_busy) return;
         var t = Loc.For(_lang);
-        var cleanCode = new string((CodeInput.Text ?? "").Where(char.IsDigit).ToArray());
+        var cleanCode = new string((_codeField.Text ?? "").Where(char.IsDigit).ToArray());
         if (cleanCode.Length != 6)
         {
             _error = t.SixDigits;
@@ -562,7 +1003,7 @@ public sealed partial class MainWindow : Window
             _store.DisplayName = _userName;
             if (string.IsNullOrWhiteSpace(result.User.DisplayName))
             {
-                NameInput.Text = "";
+                _nameField.Text = "";
                 _step = Step.Name;
             }
             else
@@ -585,7 +1026,7 @@ public sealed partial class MainWindow : Window
     {
         if (_busy || string.IsNullOrEmpty(_token)) return;
         var t = Loc.For(_lang);
-        var clean = NameInput.Text.Trim();
+        var clean = _nameField.Text.Trim();
         if (clean.Length < 2)
         {
             _error = t.NameTooShort;
@@ -625,123 +1066,15 @@ public sealed partial class MainWindow : Window
         _email = "";
         _passwordNeeded = false;
         _error = null;
-        EmailInput.Text = "";
-        CodeInput.Text = "";
-        EmailPasswordInput.Password = "";
-        CodePasswordInput.Password = "";
-        NameInput.Text = "";
+        _emailField.Text = "";
+        _codeField.Text = "";
+        _emailPasswordField.Text = "";
+        _codePasswordField.Text = "";
+        _nameField.Text = "";
         _store.ClearSession();
         _step = Step.Email;
         _signupMode = false;
         _busy = false;
         RefreshUi();
     }
-
-    private void EnglishButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_lang == "en") return;
-        _lang = "en";
-        _store.Lang = "en";
-        RefreshUi();
-    }
-
-    private void PersianButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_lang == "fa") return;
-        _lang = "fa";
-        _store.Lang = "fa";
-        RefreshUi();
-    }
-
-    private void ThemeButton_Click(object sender, RoutedEventArgs e)
-    {
-        _dark = !_dark;
-        _store.Dark = _dark;
-        ApplyTheme();
-        RefreshUi();
-    }
-
-    private async void EmailPrimary_Tapped(object sender, TappedRoutedEventArgs e) => await StartAsync();
-
-    private async void EmailInput_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        await StartAsync();
-    }
-
-    private async void EmailPasswordInput_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        await StartAsync();
-    }
-
-    private void EmailSecondary_Click(object sender, RoutedEventArgs e)
-    {
-        if (_busy) return;
-        _signupMode = !_signupMode;
-        _passwordNeeded = false;
-        _error = null;
-        EmailPasswordInput.Password = "";
-        RefreshUi();
-    }
-
-    private async void CodePrimary_Tapped(object sender, TappedRoutedEventArgs e) => await VerifyAsync();
-
-    private void CodeInput_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        var digits = new string((CodeInput.Text ?? "").Where(char.IsDigit).ToArray());
-        if (digits.Length > 6) digits = digits[..6];
-        if (digits != CodeInput.Text)
-        {
-            CodeInput.Text = digits;
-            CodeInput.SelectionStart = digits.Length;
-        }
-        if (_error != null)
-        {
-            _error = null;
-            RefreshUi();
-        }
-    }
-
-    private async void CodeInput_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        await VerifyAsync();
-    }
-
-    private async void CodePasswordInput_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        await SendToEmailAsync();
-    }
-
-    private async void CodeResendButton_Click(object sender, RoutedEventArgs e) => await ResendAsync();
-
-    private async void CodeEmailButton_Click(object sender, RoutedEventArgs e) => await SendToEmailAsync();
-
-    private void CodeBackButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_busy) return;
-        _step = Step.Email;
-        _error = null;
-        _passwordNeeded = false;
-        CodeInput.Text = "";
-        CodePasswordInput.Password = "";
-        RefreshUi();
-    }
-
-    private async void NamePrimary_Tapped(object sender, TappedRoutedEventArgs e) => await SaveNameAsync();
-
-    private async void NameInput_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        await SaveNameAsync();
-    }
-
-    private async void SignOutButton_Click(object sender, RoutedEventArgs e) => await SignOutAsync();
 }
