@@ -8,6 +8,8 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
 using Windows.UI;
+using Windows.UI.Text;
+using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace FChat.Windows;
 
@@ -47,7 +49,7 @@ public sealed partial class MainWindow : Window
         BlobB = C(0x80A5C2FF),
         Text = C(0xFF17132B),
         Muted = C(0xFF625E7E),
-        FieldBg = C(0xF2FFFFFF),
+        FieldBg = C(0xE6FFFFFF),
         FieldBorder = C(0xFFD6D0EF),
         Outline = C(0xFFB9B2DB),
         Error = C(0xFFC0324A),
@@ -101,8 +103,14 @@ public sealed partial class MainWindow : Window
         Root.SizeChanged += (_, args) =>
         {
             PageContent.MinHeight = Math.Max(640, args.NewSize.Height);
+            LayoutBlobs(args.NewSize.Width, args.NewSize.Height);
         };
-        Root.Loaded += async (_, _) => await RestoreSessionAsync();
+        Root.Loaded += async (_, _) =>
+        {
+            ApplyFonts(Root);
+            LayoutBlobs(Root.ActualWidth, Root.ActualHeight);
+            await RestoreSessionAsync();
+        };
         _timer.Tick += (_, _) =>
         {
             if (_cooldown > 0) _cooldown--;
@@ -115,6 +123,56 @@ public sealed partial class MainWindow : Window
     }
 
     private Palette P => _dark ? Dark : Light;
+
+    // Same proportions as the Android screen: two soft blobs behind the content.
+    private void LayoutBlobs(double w, double h)
+    {
+        if (w <= 0 || h <= 0) return;
+        const double radiusA = 0.65;
+        const double radiusB = 0.72;
+        BlobA.Width = BlobA.Height = w * radiusA * 2;
+        Canvas.SetLeft(BlobA, w * 0.08 - w * radiusA);
+        Canvas.SetTop(BlobA, h * 0.10 - w * radiusA);
+        BlobB.Width = BlobB.Height = w * radiusB * 2;
+        Canvas.SetLeft(BlobB, w * 0.95 - w * radiusB);
+        Canvas.SetTop(BlobB, h * 0.92 - w * radiusB);
+    }
+
+    // Custom fonts in Assets/Fonts (same files as the Android app).
+    private void ApplyFonts(DependencyObject node)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(node, i);
+            switch (child)
+            {
+                case TextBlock tb when tb.Name != "EnglishLabel" && tb.Name != "PersianLabel":
+                    tb.FontFamily = AppFont(WeightKey(tb.FontWeight));
+                    break;
+                case TextBox box:
+                    box.FontFamily = AppFont("regular");
+                    break;
+                case PasswordBox pbox:
+                    pbox.FontFamily = AppFont("regular");
+                    break;
+            }
+            ApplyFonts(child);
+        }
+    }
+
+    private static string WeightKey(FontWeight weight)
+    {
+        if (weight.Weight == FontWeights.ExtraBold.Weight) return "extrabold";
+        if (weight.Weight == FontWeights.Bold.Weight) return "bold";
+        if (weight.Weight == FontWeights.SemiBold.Weight) return "semibold";
+        if (weight.Weight == FontWeights.Medium.Weight) return "medium";
+        return "regular";
+    }
+
+    private FontFamily AppFont(string weight) => _lang == "fa"
+        ? new FontFamily($"ms-appx:///Assets/Fonts/vazirmatn_{weight}.ttf#Vazirmatn")
+        : new FontFamily($"ms-appx:///Assets/Fonts/inter_{weight}.ttf#Inter");
 
     private static Color C(uint argb) =>
         Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
@@ -157,6 +215,7 @@ public sealed partial class MainWindow : Window
         TitleText.Foreground = Solid(p.Text);
         TaglineText.Foreground = Solid(p.Muted);
         LoadingText.Foreground = Solid(p.Muted);
+        LoadingRing.Foreground = Solid(C(0xFF8B5CF6));
 
         EmailHeading.Foreground = Solid(p.Text);
         CodeHeading.Foreground = Solid(p.Text);
@@ -167,7 +226,7 @@ public sealed partial class MainWindow : Window
         NameSub.Foreground = Solid(p.Muted);
         DoneSub.Foreground = Solid(p.Muted);
         DoneNote.Foreground = Solid(p.Muted);
-        DoneBadgeIcon.Foreground = Solid(White);
+        DoneBadgeIcon.Stroke = Solid(White);
 
         EmailError.Foreground = Solid(p.Error);
         CodeError.Foreground = Solid(p.Error);
@@ -179,14 +238,15 @@ public sealed partial class MainWindow : Window
         EmailOrLine2.Fill = Solid(WithAlpha(p.Outline, 0.55));
 
         FooterText.Foreground = Solid(p.Muted);
-        FooterLock.Foreground = Solid(p.Muted);
-        FooterHeart.Foreground = Solid(C(0xFFA78BFA));
+        FooterLock.Stroke = Solid(p.Muted);
+        FooterHeart.Stroke = Solid(C(0xFF8B5CF6));
 
         LangBox.Background = Solid(p.FieldBg);
         LangBox.BorderBrush = Solid(p.FieldBorder);
         ThemeButton.Background = Solid(p.FieldBg);
         ThemeButton.BorderBrush = Solid(p.FieldBorder);
-        ThemeIcon.Foreground = Solid(p.Text);
+        ThemeSun.Stroke = Solid(p.Text);
+        ThemeMoon.Stroke = Solid(p.Text);
 
         StyleField(EmailFieldBox, EmailFieldIcon, EmailInput, p);
         StyleField(EmailPasswordBox, EmailPasswordIcon, EmailPasswordInput, p);
@@ -197,11 +257,12 @@ public sealed partial class MainWindow : Window
         EmailSecondary.Background = Solid(Transparent);
         EmailSecondary.BorderBrush = Solid(p.Outline);
         EmailSecondaryLabel.Foreground = Solid(p.Text);
-        EmailSecondaryIcon.Foreground = Solid(p.Text);
+        EmailSecondaryIcon.Stroke = Solid(p.Text);
 
         SignOutButton.Background = Solid(Transparent);
         SignOutButton.BorderBrush = Solid(p.Outline);
         SignOutLabel.Foreground = Solid(p.Text);
+        SignOutIcon.Stroke = Solid(p.Text);
 
         CodeEmailButton.Background = Solid(Transparent);
         CodeResendButton.Background = Solid(Transparent);
@@ -211,12 +272,14 @@ public sealed partial class MainWindow : Window
         CodeBackLabel.Foreground = Solid(p.Muted);
     }
 
-    private void StyleField(Border box, FontIcon icon, Control input, Palette p)
+    private void StyleField(Border box, Path icon, Control input, Palette p)
     {
         box.Background = Solid(p.FieldBg);
         box.BorderBrush = Solid(p.FieldBorder);
-        icon.Foreground = Solid(p.Muted);
+        icon.Stroke = Solid(p.Muted);
         input.Foreground = Solid(p.Text);
+        if (input is TextBox textBox) textBox.PlaceholderForeground = Solid(p.Muted);
+        if (input is PasswordBox passwordBox) passwordBox.PlaceholderForeground = Solid(p.Muted);
     }
 
     private void RefreshUi()
@@ -226,6 +289,10 @@ public sealed partial class MainWindow : Window
         PageContent.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var p = P;
 
+        EmailPrimaryArrow.RenderTransform = rtl
+            ? new ScaleTransform { ScaleX = -1, CenterX = 12, CenterY = 12 }
+            : null;
+
         TaglineText.Text = t.Tagline;
         EmailHeading.Text = _signupMode ? t.CreateTitle : t.WelcomeBack;
         EmailSub.Text = _signupMode ? t.CreateSub : t.SignInSub;
@@ -233,7 +300,6 @@ public sealed partial class MainWindow : Window
         EmailPasswordInput.PlaceholderText = t.PasswordLabel;
         EmailPasswordHint.Text = t.NeedPassword;
         EmailPrimaryLabel.Text = t.ContinueLabel;
-        EmailPrimaryArrow.Glyph = rtl ? "\uE72B" : "\uE72A";
         EmailOrText.Text = t.OrLabel;
         EmailSecondaryLabel.Text = _signupMode ? t.SignInBtn : t.CreateBtn;
         EmailError.Text = _error ?? "";
@@ -307,7 +373,10 @@ public sealed partial class MainWindow : Window
         PersianButton.Background = _lang == "fa" ? AccentBrush() : Solid(Transparent);
         EnglishLabel.Foreground = Solid(_lang == "en" ? White : p.Muted);
         PersianLabel.Foreground = Solid(_lang == "fa" ? White : p.Muted);
-        ThemeIcon.Glyph = _dark ? "\uE706" : "\uE708";
+        ThemeSun.Visibility = _dark ? Visibility.Visible : Visibility.Collapsed;
+        ThemeMoon.Visibility = _dark ? Visibility.Collapsed : Visibility.Visible;
+
+        if (Root.XamlRoot != null) ApplyFonts(Root);
     }
 
     private string Describe(ApiException ex)
