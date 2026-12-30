@@ -33,7 +33,6 @@ public sealed partial class MainWindow : Window
     private string _lang = "en";
     private bool _rtl;
     private bool _busy;
-    private bool _signupMode;
     private bool _passwordNeeded;
     private string _delivery = "email";
     private string _email = "";
@@ -119,11 +118,6 @@ public sealed partial class MainWindow : Window
     private readonly StackPanel _emailErrorGroup = new();
     private readonly TextBlock _emailError = CenterWrap();
     private readonly GradientButton _emailPrimary = new() { ShowArrow = true };
-    private readonly Grid _emailOrGrid = new();
-    private readonly Rectangle _orLine1 = new() { Height = 1, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Rectangle _orLine2 = new() { Height = 1, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _emailOrText = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly OutlineButton _emailSecondary = new(Design.Icons.User);
 
     private readonly StackPanel _codePanel = new();
     private readonly TextBlock _codeHeading = CenterText(Microsoft.UI.Text.FontWeights.Bold);
@@ -292,15 +286,6 @@ public sealed partial class MainWindow : Window
         _emailPrimary.Click += async (_, _) => await StartAsync();
         _codePrimary.Click += async (_, _) => await VerifyAsync();
         _namePrimary.Click += async (_, _) => await SaveNameAsync();
-        _emailSecondary.Click += (_, _) =>
-        {
-            if (_busy) return;
-            _signupMode = !_signupMode;
-            _passwordNeeded = false;
-            _error = null;
-            _emailPasswordField.Text = "";
-            RefreshUi();
-        };
         _codeEmailButton.Click += async (_, _) => await SendToEmailAsync();
         _codeResendButton.Click += async (_, _) => await ResendAsync();
         _codeBackButton.Click += (_, _) =>
@@ -314,17 +299,6 @@ public sealed partial class MainWindow : Window
             RefreshUi();
         };
         _signOutButton.Click += async (_, _) => await SignOutAsync();
-
-        // Or divider.
-        _emailOrGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _emailOrGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _emailOrGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(_orLine1, 0);
-        Grid.SetColumn(_emailOrText, 1);
-        Grid.SetColumn(_orLine2, 2);
-        _emailOrGrid.Children.Add(_orLine1);
-        _emailOrGrid.Children.Add(_emailOrText);
-        _emailOrGrid.Children.Add(_orLine2);
 
         // Done badge.
         _doneBadgeIcon.SetBrush(Design.Solid(Design.White));
@@ -497,10 +471,6 @@ public sealed partial class MainWindow : Window
         _emailPanel.Children.Add(_emailErrorGroup);
         _emailPanel.Children.Add(Gap(20 * s));
         _emailPanel.Children.Add(_emailPrimary);
-        _emailPanel.Children.Add(Gap(18 * s));
-        _emailPanel.Children.Add(_emailOrGrid);
-        _emailPanel.Children.Add(Gap(18 * s));
-        _emailPanel.Children.Add(_emailSecondary);
 
         _codePwdGroup.Children.Clear();
         _codePwdGroup.Children.Add(Gap(12 * s));
@@ -647,11 +617,6 @@ public sealed partial class MainWindow : Window
         _emailPasswordHint.FontSize = 12 * s;
         _emailPasswordHint.Margin = new Thickness(2 * s, 0, 2 * s, 0);
         _emailPasswordHint.TextAlignment = _rtl ? TextAlignment.Right : TextAlignment.Left;
-        _emailOrText.Foreground = Design.Solid(p.Muted);
-        _emailOrText.FontSize = 13 * s;
-        _emailOrText.Margin = new Thickness(14 * s, 0, 14 * s, 0);
-        _orLine1.Fill = Design.Solid(Design.WithAlpha(p.Outline, 0.55));
-        _orLine2.Fill = Design.Solid(Design.WithAlpha(p.Outline, 0.55));
 
         // Code step text.
         _codeHeading.Foreground = Design.Solid(p.Text);
@@ -703,7 +668,6 @@ public sealed partial class MainWindow : Window
         _emailPrimary.Apply(p, s, _rtl);
         _codePrimary.Apply(p, s, _rtl);
         _namePrimary.Apply(p, s, _rtl);
-        _emailSecondary.Apply(p, s);
         _signOutButton.Apply(p, s);
         _codeEmailButton.Apply(p, s);
         _codeResendButton.Apply(p, s);
@@ -752,14 +716,12 @@ public sealed partial class MainWindow : Window
         _page.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
         _taglineText.Text = t.Tagline;
-        _emailHeading.Text = _signupMode ? t.CreateTitle : t.WelcomeBack;
-        _emailSub.Text = _signupMode ? t.CreateSub : t.SignInSub;
+        _emailHeading.Text = t.WelcomeBack;
+        _emailSub.Text = t.SignInSub;
         _emailField.Placeholder = t.EmailLabel;
         _emailPasswordField.Placeholder = t.PasswordLabel;
         _emailPasswordHint.Text = t.NeedPassword;
         _emailPrimary.Label = t.ContinueLabel;
-        _emailOrText.Text = t.OrLabel;
-        _emailSecondary.Label = _signupMode ? t.SignInBtn : t.CreateBtn;
         _emailError.Text = _error ?? "";
 
         _codeHeading.Text = t.CodeTitle;
@@ -815,7 +777,6 @@ public sealed partial class MainWindow : Window
         _emailPrimary.Enabled = !_busy;
         _codePrimary.Enabled = !_busy;
         _namePrimary.Enabled = !_busy;
-        _emailSecondary.Enabled = !_busy;
         _codeResendButton.Enabled = !_busy && _cooldown == 0;
         _codeEmailButton.Enabled = !_busy;
         _codeBackButton.Enabled = !_busy;
@@ -835,6 +796,12 @@ public sealed partial class MainWindow : Window
             case "password_incorrect":
                 _passwordNeeded = true;
                 return t.WrongPassword;
+            case "code_cooldown":
+                return string.Format(t.WaitSeconds, ex.RetryAfter ?? 60);
+            case "too_many_codes":
+                return t.TooManyCodes;
+            case "email_send_failed":
+                return t.EmailFailed;
             case "rate_limited":
                 return t.RateLimited;
             case "network":
@@ -844,8 +811,17 @@ public sealed partial class MainWindow : Window
             case "api_not_configured":
                 return t.KeyError;
             default:
-                if (ex.ServerMessage == "The code is not correct.") return t.WrongCode;
-                return string.IsNullOrWhiteSpace(ex.ServerMessage) ? t.GenericError : ex.ServerMessage;
+                return ex.ServerMessage switch
+                {
+                    "The code is not correct." => t.WrongCode,
+                    "Too many attempts. Request a new code." => t.TooManyAttempts,
+                    "This code is invalid or expired. Request a new one." => t.CodeExpired,
+                    "An account with this email already exists." => t.GenericError,
+                    "No account with this email." => t.GenericError,
+                    "You are already logged in." => t.GenericError,
+                    "We could not send the code email. Please try again." => t.GenericError,
+                    _ => string.IsNullOrWhiteSpace(ex.ServerMessage) ? t.GenericError : ex.ServerMessage,
+                };
         }
     }
 
@@ -1074,7 +1050,6 @@ public sealed partial class MainWindow : Window
         _nameField.Text = "";
         _store.ClearSession();
         _step = Step.Email;
-        _signupMode = false;
         _busy = false;
         RefreshUi();
     }
