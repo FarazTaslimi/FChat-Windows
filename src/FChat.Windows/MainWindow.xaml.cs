@@ -195,7 +195,7 @@ public sealed partial class MainWindow : Window
 
     private Palette P => _dark ? Design.Dark : Design.Light;
 
-    private static TextBlock CenterText(Microsoft.UI.Text.FontWeight weight) => new()
+    private static TextBlock CenterText(Windows.UI.Text.FontWeight weight) => new()
     {
         FontWeight = weight,
         HorizontalAlignment = HorizontalAlignment.Stretch,
