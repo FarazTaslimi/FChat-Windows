@@ -10,36 +10,43 @@
             </LinearGradientBrush>
         </Grid.Background>
 
-        <Ellipse x:Name="BlobA" Width="680" Height="680" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-280,-300,0,0" IsHitTestVisible="False" />
-        <Ellipse x:Name="BlobB" Width="700" Height="700" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-280,-320" IsHitTestVisible="False" />
+        <Canvas x:Name="BlobLayer" IsHitTestVisible="False">
+            <Ellipse x:Name="BlobA" />
+            <Ellipse x:Name="BlobB" />
+        </Canvas>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid x:Name="PageContent" Padding="24,18,24,26" MinHeight="640">
-                <StackPanel MaxWidth="430" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid x:Name="PageContent" Padding="26,16,26,16" MinHeight="640">
+                <StackPanel MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center">
 
                     <!-- Language and theme switches -->
-                    <Grid Margin="0,0,0,4">
+                    <Grid Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                            <Border x:Name="LangBox" CornerRadius="18" BorderThickness="1" Padding="3">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <Button x:Name="EnglishButton" Padding="12,4" CornerRadius="15" BorderThickness="0" Background="Transparent" Click="EnglishButton_Click">
-                                        <TextBlock x:Name="EnglishLabel" Text="EN" FontSize="12" FontWeight="SemiBold" />
+                            <Border x:Name="LangBox" CornerRadius="19" BorderThickness="1" Padding="3">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="EnglishButton" Padding="13,6" CornerRadius="15" BorderThickness="0" Background="Transparent" Click="EnglishButton_Click">
+                                        <TextBlock x:Name="EnglishLabel" Text="EN" FontSize="12" FontWeight="SemiBold" FontFamily="ms-appx:///Assets/Fonts/inter_semibold.ttf#Inter" />
                                     </Button>
-                                    <Button x:Name="PersianButton" Padding="12,4" CornerRadius="15" BorderThickness="0" Background="Transparent" Click="PersianButton_Click">
-                                        <TextBlock x:Name="PersianLabel" Text="فا" FontSize="12" FontWeight="SemiBold" />
+                                    <Button x:Name="PersianButton" Padding="13,6" CornerRadius="15" BorderThickness="0" Background="Transparent" Click="PersianButton_Click">
+                                        <TextBlock x:Name="PersianLabel" Text="فا" FontSize="12" FontWeight="SemiBold" FontFamily="ms-appx:///Assets/Fonts/vazirmatn_semibold.ttf#Vazirmatn" />
                                     </Button>
                                 </StackPanel>
                             </Border>
-                            <Button x:Name="ThemeButton" Width="36" Height="36" Padding="0" CornerRadius="18" BorderThickness="1" Background="Transparent" Click="ThemeButton_Click">
-                                <FontIcon x:Name="ThemeIcon" Glyph="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                            <Button x:Name="ThemeButton" Width="38" Height="38" Padding="0" CornerRadius="19" BorderThickness="1" Background="Transparent" Click="ThemeButton_Click">
+                                <Viewbox Width="17" Height="17">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="ThemeSun" Data="M12,8 A4,4 0 1 1 12,16 A4,4 0 1 1 12,8 Z M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        <Path x:Name="ThemeMoon" Data="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
+                                    </Canvas>
+                                </Viewbox>
                             </Button>
                         </StackPanel>
                     </Grid>
 
                     <!-- Logo -->
-                    <Viewbox Width="84" Height="62" HorizontalAlignment="Center">
-                        <Canvas Width="84" Height="62">
-                            <Path Data="M 9,48 C 21,48 21,12 36,12 C 49,12 44,44 57,44 C 69,44 70,14 76,12" StrokeThickness="13" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                    <Viewbox Width="86" Height="64" HorizontalAlignment="Center">
+                        <Canvas Width="86" Height="64">
+                            <Path Data="M 8.6,51.2 C 22.36,51.2 20.64,11.52 34.4,11.52 C 46.44,11.52 41.28,46.08 53.32,46.08 C 65.36,46.08 63.64,12.8 77.4,11.52" StrokeThickness="13" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
                                 <Path.Stroke>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                         <GradientStop Color="#8B5CF6" Offset="0" />
@@ -49,12 +56,12 @@
                             </Path>
                         </Canvas>
                     </Viewbox>
-                    <TextBlock x:Name="TitleText" Text="FChat" FontSize="42" FontWeight="Bold" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="TaglineText" FontSize="14" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                    <TextBlock x:Name="TitleText" Text="FChat" FontSize="40" FontWeight="ExtraBold" CharacterSpacing="12" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    <TextBlock x:Name="TaglineText" FontSize="14" CharacterSpacing="28" HorizontalAlignment="Center" Margin="0,4,0,0" />
 
                     <!-- Loading saved session -->
-                    <StackPanel x:Name="LoadingPanel" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,34,0,0" Spacing="12">
-                        <ProgressRing IsActive="True" Width="28" Height="28" />
+                    <StackPanel x:Name="LoadingPanel" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,30,0,0" Spacing="14">
+                        <ProgressRing x:Name="LoadingRing" IsActive="True" Width="28" Height="28" />
                         <TextBlock x:Name="LoadingText" FontSize="14" />
                     </StackPanel>
 
@@ -62,29 +69,37 @@
                     <StackPanel x:Name="EmailPanel" Margin="0,30,0,0">
                         <TextBlock x:Name="EmailHeading" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                         <TextBlock x:Name="EmailSub" FontSize="15" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <Border x:Name="EmailFieldBox" CornerRadius="16" BorderThickness="1" Height="54" Margin="0,24,0,0" Padding="14,0,10,0">
+                        <Border x:Name="EmailFieldBox" CornerRadius="18" BorderThickness="1" Height="56" Margin="0,26,0,0" Padding="16,0,12,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <FontIcon x:Name="EmailFieldIcon" Grid.Column="0" Glyph="&#xE715;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox x:Name="EmailInput" Grid.Column="1" BorderThickness="0" Background="Transparent" FontSize="15" VerticalAlignment="Center" KeyDown="EmailInput_KeyDown" />
+                                <Viewbox Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="EmailFieldIcon" Data="M4,4 H20 A2,2 0 0 1 22,6 V18 A2,2 0 0 1 20,20 H4 A2,2 0 0 1 2,18 V6 A2,2 0 0 1 4,4 Z M22,7 L13.03,12.7 A1.94,1.94 0 0 1 10.97,12.7 L2,7" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBox x:Name="EmailInput" Grid.Column="1" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0" FontSize="16" VerticalAlignment="Center" KeyDown="EmailInput_KeyDown" />
                             </Grid>
                         </Border>
-                        <Border x:Name="EmailPasswordBox" CornerRadius="16" BorderThickness="1" Height="54" Margin="0,10,0,0" Padding="14,0,10,0" Visibility="Collapsed">
+                        <Border x:Name="EmailPasswordBox" CornerRadius="18" BorderThickness="1" Height="56" Margin="0,12,0,0" Padding="16,0,12,0" Visibility="Collapsed">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <FontIcon x:Name="EmailPasswordIcon" Grid.Column="0" Glyph="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <PasswordBox x:Name="EmailPasswordInput" Grid.Column="1" BorderThickness="0" Background="Transparent" FontSize="15" VerticalAlignment="Center" KeyDown="EmailPasswordInput_KeyDown" />
+                                <Viewbox Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="EmailPasswordIcon" Data="M5,11 H19 A2,2 0 0 1 21,13 V20 A2,2 0 0 1 19,22 H5 A2,2 0 0 1 3,20 V13 A2,2 0 0 1 5,11 Z M7 11V7a5 5 0 0 1 10 0v4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <PasswordBox x:Name="EmailPasswordInput" Grid.Column="1" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0" FontSize="16" VerticalAlignment="Center" KeyDown="EmailPasswordInput_KeyDown" />
                             </Grid>
                         </Border>
                         <TextBlock x:Name="EmailPasswordHint" FontSize="12" Margin="2,8,2,0" TextWrapping="Wrap" Visibility="Collapsed" />
                         <TextBlock x:Name="EmailError" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
-                        <Border x:Name="EmailPrimary" CornerRadius="18" Height="54" Margin="0,20,0,0" Tapped="EmailPrimary_Tapped">
+                        <Border x:Name="EmailPrimary" CornerRadius="20" Height="56" Margin="0,20,0,0" Tapped="EmailPrimary_Tapped">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                     <GradientStop Color="#8B5CF6" Offset="0" />
@@ -93,7 +108,11 @@
                             </Border.Background>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
                                 <TextBlock x:Name="EmailPrimaryLabel" Text="Continue" Foreground="White" FontSize="16" FontWeight="SemiBold" />
-                                <FontIcon x:Name="EmailPrimaryArrow" Glyph="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="White" />
+                                <Viewbox Width="19" Height="19">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="EmailPrimaryArrow" Data="M5 12h14 M12 5l7 7-7 7" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
                             </StackPanel>
                         </Border>
                         <Grid Margin="0,18,0,0">
@@ -106,9 +125,13 @@
                             <TextBlock x:Name="EmailOrText" Grid.Column="1" FontSize="13" Margin="14,0,14,0" VerticalAlignment="Center" />
                             <Rectangle x:Name="EmailOrLine2" Grid.Column="2" Height="1" VerticalAlignment="Center" />
                         </Grid>
-                        <Button x:Name="EmailSecondary" Margin="0,18,0,0" Height="54" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" BorderThickness="1" CornerRadius="18" Background="Transparent" Click="EmailSecondary_Click">
+                        <Button x:Name="EmailSecondary" Margin="0,18,0,0" Height="56" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" BorderThickness="1" CornerRadius="20" Background="Transparent" Click="EmailSecondary_Click">
                             <StackPanel Orientation="Horizontal" Spacing="9">
-                                <FontIcon x:Name="EmailSecondaryIcon" Glyph="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
+                                <Viewbox Width="19" Height="19">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="EmailSecondaryIcon" Data="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12,3 A4,4 0 1 1 12,11 A4,4 0 1 1 12,3 Z" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
                                 <TextBlock x:Name="EmailSecondaryLabel" Text="Create Account" FontSize="16" FontWeight="Medium" />
                             </StackPanel>
                         </Button>
@@ -118,29 +141,37 @@
                     <StackPanel x:Name="CodePanel" Visibility="Collapsed" Margin="0,30,0,0">
                         <TextBlock x:Name="CodeHeading" FontSize="25" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                         <TextBlock x:Name="CodeSub" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <Border x:Name="CodeFieldBox" CornerRadius="16" BorderThickness="1" Height="54" Margin="0,24,0,0" Padding="14,0,10,0">
+                        <Border x:Name="CodeFieldBox" CornerRadius="18" BorderThickness="1" Height="56" Margin="0,24,0,0" Padding="16,0,12,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <FontIcon x:Name="CodeFieldIcon" Grid.Column="0" Glyph="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox x:Name="CodeInput" Grid.Column="1" BorderThickness="0" Background="Transparent" FontSize="16" MaxLength="6" VerticalAlignment="Center" KeyDown="CodeInput_KeyDown" TextChanged="CodeInput_TextChanged" />
+                                <Viewbox Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="CodeFieldIcon" Data="M5,11 H19 A2,2 0 0 1 21,13 V20 A2,2 0 0 1 19,22 H5 A2,2 0 0 1 3,20 V13 A2,2 0 0 1 5,11 Z M7 11V7a5 5 0 0 1 10 0v4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBox x:Name="CodeInput" Grid.Column="1" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0" FontSize="16" TextAlignment="Center" MaxLength="6" VerticalAlignment="Center" KeyDown="CodeInput_KeyDown" TextChanged="CodeInput_TextChanged" />
                             </Grid>
                         </Border>
-                        <Border x:Name="CodePasswordBox" CornerRadius="16" BorderThickness="1" Height="54" Margin="0,10,0,0" Padding="14,0,10,0" Visibility="Collapsed">
+                        <Border x:Name="CodePasswordBox" CornerRadius="18" BorderThickness="1" Height="56" Margin="0,12,0,0" Padding="16,0,12,0" Visibility="Collapsed">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <FontIcon x:Name="CodePasswordIcon" Grid.Column="0" Glyph="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <PasswordBox x:Name="CodePasswordInput" Grid.Column="1" BorderThickness="0" Background="Transparent" FontSize="15" VerticalAlignment="Center" KeyDown="CodePasswordInput_KeyDown" />
+                                <Viewbox Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="CodePasswordIcon" Data="M5,11 H19 A2,2 0 0 1 21,13 V20 A2,2 0 0 1 19,22 H5 A2,2 0 0 1 3,20 V13 A2,2 0 0 1 5,11 Z M7 11V7a5 5 0 0 1 10 0v4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <PasswordBox x:Name="CodePasswordInput" Grid.Column="1" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0" FontSize="16" VerticalAlignment="Center" KeyDown="CodePasswordInput_KeyDown" />
                             </Grid>
                         </Border>
                         <TextBlock x:Name="CodePasswordHint" FontSize="12" Margin="2,8,2,0" TextWrapping="Wrap" Visibility="Collapsed" />
                         <TextBlock x:Name="CodeError" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
-                        <Border x:Name="CodePrimary" CornerRadius="18" Height="54" Margin="0,20,0,0" Tapped="CodePrimary_Tapped">
+                        <Border x:Name="CodePrimary" CornerRadius="20" Height="56" Margin="0,20,0,0" Tapped="CodePrimary_Tapped">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                     <GradientStop Color="#8B5CF6" Offset="0" />
@@ -149,13 +180,13 @@
                             </Border.Background>
                             <TextBlock x:Name="CodePrimaryLabel" Text="Verify" Foreground="White" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <Button x:Name="CodeEmailButton" Margin="0,10,0,0" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="12,8" Click="CodeEmailButton_Click">
+                        <Button x:Name="CodeEmailButton" Margin="0,10,0,0" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="14,10" Click="CodeEmailButton_Click">
                             <TextBlock x:Name="CodeEmailLabel" Text="Send code to email" FontSize="14" FontWeight="Medium" />
                         </Button>
-                        <Button x:Name="CodeResendButton" Margin="0,2,0,0" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="12,8" Click="CodeResendButton_Click">
+                        <Button x:Name="CodeResendButton" Margin="0,2,0,0" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="14,10" Click="CodeResendButton_Click">
                             <TextBlock x:Name="CodeResendLabel" Text="Resend code" FontSize="14" FontWeight="Medium" />
                         </Button>
-                        <Button x:Name="CodeBackButton" Margin="0,2,0,0" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="12,8" Click="CodeBackButton_Click">
+                        <Button x:Name="CodeBackButton" Margin="0,2,0,0" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="14,10" Click="CodeBackButton_Click">
                             <TextBlock x:Name="CodeBackLabel" Text="Use another email" FontSize="14" FontWeight="Medium" />
                         </Button>
                     </StackPanel>
@@ -164,18 +195,22 @@
                     <StackPanel x:Name="NamePanel" Visibility="Collapsed" Margin="0,30,0,0">
                         <TextBlock x:Name="NameHeading" FontSize="25" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                         <TextBlock x:Name="NameSub" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <Border x:Name="NameFieldBox" CornerRadius="16" BorderThickness="1" Height="54" Margin="0,24,0,0" Padding="14,0,10,0">
+                        <Border x:Name="NameFieldBox" CornerRadius="18" BorderThickness="1" Height="56" Margin="0,24,0,0" Padding="16,0,12,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <FontIcon x:Name="NameFieldIcon" Grid.Column="0" Glyph="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox x:Name="NameInput" Grid.Column="1" BorderThickness="0" Background="Transparent" FontSize="15" VerticalAlignment="Center" KeyDown="NameInput_KeyDown" />
+                                <Viewbox Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="NameFieldIcon" Data="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12,3 A4,4 0 1 1 12,11 A4,4 0 1 1 12,3 Z" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBox x:Name="NameInput" Grid.Column="1" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0" FontSize="16" VerticalAlignment="Center" KeyDown="NameInput_KeyDown" />
                             </Grid>
                         </Border>
                         <TextBlock x:Name="NameError" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
-                        <Border x:Name="NamePrimary" CornerRadius="18" Height="54" Margin="0,20,0,0" Tapped="NamePrimary_Tapped">
+                        <Border x:Name="NamePrimary" CornerRadius="20" Height="56" Margin="0,20,0,0" Tapped="NamePrimary_Tapped">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                     <GradientStop Color="#8B5CF6" Offset="0" />
@@ -188,28 +223,47 @@
 
                     <!-- Signed in step -->
                     <StackPanel x:Name="DonePanel" Visibility="Collapsed" Margin="0,30,0,0">
-                        <Border x:Name="DoneBadge" Width="76" Height="76" CornerRadius="38" HorizontalAlignment="Center">
+                        <Border x:Name="DoneBadge" Width="78" Height="78" CornerRadius="39" HorizontalAlignment="Center">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <GradientStop Color="#8B5CF6" Offset="0" />
                                     <GradientStop Color="#3B82F6" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <FontIcon x:Name="DoneBadgeIcon" Glyph="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="White" />
+                            <Viewbox Width="38" Height="38" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path x:Name="DoneBadgeIcon" Data="M20 6 9 17l-5-5" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                </Canvas>
+                            </Viewbox>
                         </Border>
-                        <TextBlock x:Name="DoneHeading" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,20,0,0" />
+                        <TextBlock x:Name="DoneHeading" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,22,0,0" />
                         <TextBlock x:Name="DoneSub" FontSize="15" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                         <TextBlock x:Name="DoneNote" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <Button x:Name="SignOutButton" Margin="0,24,0,0" Height="54" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" BorderThickness="1" CornerRadius="18" Background="Transparent" Click="SignOutButton_Click">
-                            <TextBlock x:Name="SignOutLabel" Text="Sign out" FontSize="16" FontWeight="Medium" />
+                        <Button x:Name="SignOutButton" Margin="0,26,0,0" Height="56" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" BorderThickness="1" CornerRadius="20" Background="Transparent" Click="SignOutButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <Viewbox Width="19" Height="19">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="SignOutIcon" Data="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12,3 A4,4 0 1 1 12,11 A4,4 0 1 1 12,3 Z" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock x:Name="SignOutLabel" Text="Sign out" FontSize="16" FontWeight="Medium" />
+                            </StackPanel>
                         </Button>
                     </StackPanel>
 
                     <!-- Footer -->
                     <StackPanel x:Name="FooterPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0" Spacing="7">
-                        <FontIcon x:Name="FooterLock" Glyph="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="12" />
+                        <Viewbox Width="15" Height="15">
+                            <Canvas Width="24" Height="24">
+                                <Path x:Name="FooterLock" Data="M5,11 H19 A2,2 0 0 1 21,13 V20 A2,2 0 0 1 19,22 H5 A2,2 0 0 1 3,20 V13 A2,2 0 0 1 5,11 Z M7 11V7a5 5 0 0 1 10 0v4" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                            </Canvas>
+                        </Viewbox>
                         <TextBlock x:Name="FooterText" FontSize="12" />
-                        <TextBlock x:Name="FooterHeart" Text="♥" FontSize="13" Foreground="#A78BFA" />
+                        <Viewbox Width="15" Height="15">
+                            <Canvas Width="24" Height="24">
+                                <Path x:Name="FooterHeart" Data="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                            </Canvas>
+                        </Viewbox>
                     </StackPanel>
                 </StackPanel>
             </Grid>
