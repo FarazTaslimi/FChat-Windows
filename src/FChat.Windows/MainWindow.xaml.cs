@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using FChat.Windows.Controls;
 using FChat.Windows.Services;
+using FChat.Windows.Views;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -26,6 +27,8 @@ public sealed partial class MainWindow : Window
 
     private readonly Api _api = new();
     private readonly AppStore _store = new();
+    private Grid? _chatsHost;
+    private ChatsView? _chats;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     private Step _step = Step.Email;
@@ -324,6 +327,8 @@ public sealed partial class MainWindow : Window
 
         Root.Children.Add(_blobLayer);
         Root.Children.Add(_scroll);
+        _chatsHost = new Grid { Visibility = Visibility.Collapsed };
+        Root.Children.Add(_chatsHost);
     }
 
     private void SizeAndCenterWindow()
@@ -334,8 +339,8 @@ public sealed partial class MainWindow : Window
             var dpi = GetDpiForWindow(hwnd);
             if (dpi == 0) dpi = 96;
             var factor = dpi / 96.0;
-            var width = (int)Math.Round(1120 * factor);
-            var height = (int)Math.Round(900 * factor);
+            var width = (int)Math.Round(1280 * factor);
+            var height = (int)Math.Round(860 * factor);
             var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
             width = Math.Min(width, Math.Max(400, workArea.Width - 40));
             height = Math.Min(height, Math.Max(400, workArea.Height - 40));
@@ -781,6 +786,31 @@ public sealed partial class MainWindow : Window
         _codeEmailButton.Enabled = !_busy;
         _codeBackButton.Enabled = !_busy;
         _signOutButton.Enabled = !_busy;
+
+        // Chats page replaces the sign-in page when the account is ready.
+        var showChats = _step == Step.Done && !string.IsNullOrEmpty(_token);
+        if (_chatsHost != null)
+        {
+            if (showChats)
+            {
+                if (_chats == null)
+                {
+                    _chats = new ChatsView(_api, _store, () => _ = SignOutAsync());
+                    _chatsHost.Children.Add(_chats);
+                }
+                _chatsHost.Visibility = Visibility.Visible;
+                _blobLayer.Visibility = Visibility.Collapsed;
+                _scroll.Visibility = Visibility.Collapsed;
+                _chats.SetSession(_token, _lang, _dark, _userName, _userEmail);
+            }
+            else
+            {
+                _chatsHost.Visibility = Visibility.Collapsed;
+                _blobLayer.Visibility = Visibility.Visible;
+                _scroll.Visibility = Visibility.Visible;
+                _chats?.StopSession();
+            }
+        }
 
         ApplyStyle();
     }

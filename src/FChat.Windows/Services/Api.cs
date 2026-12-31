@@ -10,12 +10,14 @@ public sealed class ApiException : Exception
     public string? Code { get; }
     public string ServerMessage { get; }
     public int? RetryAfter { get; }
+    public int Status { get; }
 
-    public ApiException(string? code, string message, int? retryAfter = null) : base(message)
+    public ApiException(string? code, string message, int? retryAfter = null, int status = 0) : base(message)
     {
         Code = code;
         ServerMessage = message;
         RetryAfter = retryAfter;
+        Status = status;
     }
 }
 
@@ -25,6 +27,8 @@ public sealed class ApiUser
     public string? Email { get; init; }
     public string? DisplayName { get; init; }
     public bool HasPassword { get; init; }
+    public string? Username { get; init; }
+    public string? AvatarUrl { get; init; }
 }
 
 public sealed class StartResult
@@ -42,7 +46,7 @@ public sealed class VerifyResult
 }
 
 /// <summary>HttpClient wrapper for the FChat REST API.</summary>
-public sealed class Api
+public sealed partial class Api
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -53,8 +57,8 @@ public sealed class Api
     }
 
     public static string ApiKey => Meta("FChatApiKey");
-    private static string BaseUrl => Meta("FChatApiBaseUrl").TrimEnd('/');
-    private static string Source
+    internal static string BaseUrl => Meta("FChatApiBaseUrl").TrimEnd('/');
+    internal static string Source
     {
         get
         {
@@ -112,7 +116,7 @@ public sealed class Api
                     wait.TryGetInt32(out var seconds))
                     retryAfter = seconds;
                 doc.Dispose();
-                throw new ApiException(code, message, retryAfter);
+                throw new ApiException(code, message, retryAfter, (int)response.StatusCode);
             }
 
             return doc;
@@ -147,6 +151,8 @@ public sealed class Api
             Email = GetString(user, "email"),
             DisplayName = GetString(user, "displayName"),
             HasPassword = GetBool(user, "hasPassword"),
+            Username = GetString(user, "username"),
+            AvatarUrl = GetString(user, "avatarUrl"),
         };
     }
 

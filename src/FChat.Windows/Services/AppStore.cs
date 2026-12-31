@@ -9,6 +9,7 @@ public sealed class AppStore
     private string? _token;
     private string? _email;
     private string? _displayName;
+    private bool _foldersSeeded;
 
     public AppStore()
     {
@@ -42,6 +43,9 @@ public sealed class AppStore
                         break;
                     case "name":
                         _displayName = Empty(value);
+                        break;
+                    case "foldersSeeded":
+                        _foldersSeeded = value == "1";
                         break;
                 }
             }
@@ -102,11 +106,22 @@ public sealed class AppStore
         }
     }
 
+    public bool FoldersSeeded
+    {
+        get => _foldersSeeded;
+        set
+        {
+            _foldersSeeded = value;
+            Save();
+        }
+    }
+
     public void ClearSession()
     {
         _token = null;
         _email = null;
         _displayName = null;
+        _foldersSeeded = false;
         Save();
     }
 
@@ -123,6 +138,7 @@ public sealed class AppStore
                 "token=" + (_token ?? ""),
                 "email=" + (_email ?? ""),
                 "name=" + (_displayName ?? ""),
+                "foldersSeeded=" + (_foldersSeeded ? "1" : "0"),
             };
             File.WriteAllLines(_path, lines);
         }
