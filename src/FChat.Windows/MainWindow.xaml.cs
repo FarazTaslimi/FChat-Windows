@@ -151,6 +151,15 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _doneSub = CenterWrap();
     private readonly TextBlock _doneNote = CenterWrap();
     private readonly OutlineButton _signOutButton = new(Design.Icons.User);
+    private readonly Border _addBackButton = new();
+    private readonly StackPanel _addBackRow = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Icon _addBackIcon = new(Design.Icons.ChevronLeft);
+    private readonly TextBlock _addBackLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+
+    private bool _addingAccount;
+    private string? _pendingToken;
+    private string? _pendingEmail;
+    private string? _pendingName;
 
     public MainWindow()
     {
@@ -302,6 +311,12 @@ public sealed partial class MainWindow : Window
             RefreshUi();
         };
         _signOutButton.Click += async (_, _) => await SignOutAsync();
+        _addBackRow.Children.Add(_addBackIcon);
+        _addBackRow.Children.Add(_addBackLabel);
+        _addBackButton.Child = _addBackRow;
+        _addBackButton.Visibility = Visibility.Collapsed;
+        _addBackButton.HorizontalAlignment = HorizontalAlignment.Left;
+        _addBackButton.Tapped += (_, _) => CancelAddAccount();
 
         // Done badge.
         _doneBadgeIcon.SetBrush(Design.Solid(Design.White));
@@ -320,6 +335,7 @@ public sealed partial class MainWindow : Window
         _stepHost.Children.Add(_donePanel);
 
         // Page structure.
+        _pageStack.Children.Add(_addBackButton);
         _pageStack.Children.Add(_toggleHost);
         _pageStack.Children.Add(_body);
         _page.Children.Add(_pageStack);
@@ -655,6 +671,20 @@ public sealed partial class MainWindow : Window
         _doneNote.Foreground = Design.Solid(p.Muted);
         _doneNote.FontSize = 13 * s;
 
+        // Back button for add account.
+        _addBackButton.Visibility = _addingAccount ? Visibility.Visible : Visibility.Collapsed;
+        _addBackButton.Background = Design.Solid(p.FieldBg);
+        _addBackButton.BorderBrush = Design.Solid(p.FieldBorder);
+        _addBackButton.BorderThickness = new Thickness(1);
+        _addBackButton.CornerRadius = new CornerRadius(12 * s);
+        _addBackButton.Padding = new Thickness(12 * s, 7 * s, 14 * s, 7 * s);
+        _addBackRow.Spacing = 6 * s;
+        _addBackIcon.SetSize(16 * s);
+        _addBackIcon.SetBrush(Design.Solid(p.Text));
+        _addBackLabel.Foreground = Design.Solid(p.Text);
+        _addBackLabel.FontSize = 13 * s;
+        _addBackLabel.FontWeight = Microsoft.UI.Text.FontWeights.Medium;
+
         // Footer.
         _footer.Spacing = 7 * s;
         _footerLock.SetSize(15 * s);
@@ -755,6 +785,7 @@ public sealed partial class MainWindow : Window
 
         _loadingText.Text = t.Checking;
         _footerText.Text = t.SafeNote;
+        _addBackLabel.Text = t.Back;
 
         _loadingPanel.Visibility = _step == Step.Loading ? Visibility.Visible : Visibility.Collapsed;
         _emailPanel.Visibility = _step == Step.Email ? Visibility.Visible : Visibility.Collapsed;
@@ -788,14 +819,14 @@ public sealed partial class MainWindow : Window
         _signOutButton.Enabled = !_busy;
 
         // Chats page replaces the sign-in page when the account is ready.
-        var showChats = _step == Step.Done && !string.IsNullOrEmpty(_token);
+        var showChats = _step == Step.Done && !string.IsNullOrEmpty(_token) && !_addingAccount;
         if (_chatsHost != null)
         {
             if (showChats)
             {
                 if (_chats == null)
                 {
-                    _chats = new ChatsView(_api, _store, () => _ = SignOutAsync());
+                    _chats = new ChatsView(_api, _store, () => _ = SignOutAsync(), StartAddAccount, SwitchAccount);
                     _chatsHost.Children.Add(_chats);
                 }
                 _chatsHost.Visibility = Visibility.Visible;
@@ -861,39 +892,20 @@ public sealed partial class MainWindow : Window
         if (!_timer.IsEnabled) _timer.Start();
     }
 
-    private async Task RestoreSessionAsync()
+    private Task RestoreSessionAsync()
     {
         if (string.IsNullOrEmpty(_token))
         {
             _step = Step.Email;
-            RefreshUi();
-            return;
         }
-        _step = Step.Loading;
-        RefreshUi();
-        try
+        else
         {
-            var user = await _api.MeAsync(_token);
-            _userEmail = user.Email ?? _store.Email;
-            _userName = user.DisplayName;
-            _step = string.IsNullOrWhiteSpace(user.DisplayName) ? Step.Name : Step.Done;
-        }
-        catch (ApiException ex)
-        {
-            if (ex.Code == "network")
-            {
-                _userEmail = _store.Email;
-                _userName = _store.DisplayName;
-                _step = string.IsNullOrWhiteSpace(_userName) ? Step.Email : Step.Done;
-            }
-            else
-            {
-                _store.ClearSession();
-                _token = "";
-                _step = Step.Email;
-            }
+            _userEmail = _store.Email ?? _userEmail;
+            _userName = _store.DisplayName ?? _userName;
+            _step = Step.Done;
         }
         RefreshUi();
+        return Task.CompletedTask;
     }
 
     private async Task StartAsync()
@@ -922,7 +934,7 @@ public sealed partial class MainWindow : Window
             _codePasswordField.Text = "";
             _passwordNeeded = false;
             _step = Step.Code;
-            _store.Email = clean;
+            if (!_addingAccount) _store.Email = clean;
             StartCooldown();
         }
         catch (ApiException ex)
@@ -1002,20 +1014,36 @@ public sealed partial class MainWindow : Window
         try
         {
             var result = await _api.VerifyAsync(_email, cleanCode);
-            _token = result.Token;
-            _userEmail = result.User.Email ?? _email;
-            _userName = result.User.DisplayName;
-            _store.Token = result.Token;
-            _store.Email = _userEmail;
-            _store.DisplayName = _userName;
-            if (string.IsNullOrWhiteSpace(result.User.DisplayName))
+            if (_addingAccount)
             {
-                _nameField.Text = "";
-                _step = Step.Name;
+                _pendingToken = result.Token;
+                _pendingEmail = result.User.Email ?? _email;
+                _pendingName = result.User.DisplayName;
+                if (string.IsNullOrWhiteSpace(result.User.DisplayName))
+                {
+                    _nameField.Text = "";
+                    _step = Step.Name;
+                }
+                else
+                {
+                    CompleteAddAccount();
+                }
             }
             else
             {
-                _step = Step.Done;
+                _token = result.Token;
+                _userEmail = result.User.Email ?? _email;
+                _userName = result.User.DisplayName;
+                _store.AddAccount(result.Token, _userEmail ?? _email, _userName);
+                if (string.IsNullOrWhiteSpace(result.User.DisplayName))
+                {
+                    _nameField.Text = "";
+                    _step = Step.Name;
+                }
+                else
+                {
+                    _step = Step.Done;
+                }
             }
         }
         catch (ApiException ex)
@@ -1031,7 +1059,8 @@ public sealed partial class MainWindow : Window
 
     private async Task SaveNameAsync()
     {
-        if (_busy || string.IsNullOrEmpty(_token)) return;
+        var currentToken = _addingAccount ? _pendingToken : _token;
+        if (_busy || string.IsNullOrEmpty(currentToken)) return;
         var t = Loc.For(_lang);
         var clean = _nameField.Text.Trim();
         if (clean.Length < 2)
@@ -1045,10 +1074,19 @@ public sealed partial class MainWindow : Window
         RefreshUi();
         try
         {
-            var user = await _api.SetDisplayNameAsync(_token, clean);
-            _userName = user.DisplayName ?? clean;
-            _store.DisplayName = _userName;
-            _step = Step.Done;
+            var user = await _api.SetDisplayNameAsync(currentToken!, clean);
+            var savedName = user.DisplayName ?? clean;
+            if (_addingAccount)
+            {
+                _pendingName = savedName;
+                CompleteAddAccount();
+            }
+            else
+            {
+                _userName = savedName;
+                _store.AddAccount(currentToken!, _userEmail ?? _email, savedName);
+                _step = Step.Done;
+            }
         }
         catch (ApiException ex)
         {
@@ -1061,6 +1099,73 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void StartAddAccount()
+    {
+        if (_busy) return;
+        _addingAccount = true;
+        _pendingToken = null;
+        _pendingEmail = null;
+        _pendingName = null;
+        _email = "";
+        _emailField.Text = "";
+        _codeField.Text = "";
+        _emailPasswordField.Text = "";
+        _codePasswordField.Text = "";
+        _nameField.Text = "";
+        _delivery = "email";
+        _passwordNeeded = false;
+        _error = null;
+        _step = Step.Email;
+        RefreshUi();
+    }
+
+    private void CancelAddAccount()
+    {
+        if (_busy) return;
+        _addingAccount = false;
+        _pendingToken = null;
+        _pendingEmail = null;
+        _pendingName = null;
+        _error = null;
+        _passwordNeeded = false;
+        _codeField.Text = "";
+        _codePasswordField.Text = "";
+        _emailPasswordField.Text = "";
+        _email = _userEmail ?? "";
+        _emailField.Text = _email;
+        _step = string.IsNullOrEmpty(_token) ? Step.Email : Step.Done;
+        RefreshUi();
+    }
+
+    private void CompleteAddAccount()
+    {
+        if (string.IsNullOrEmpty(_pendingToken)) return;
+        _store.AddAccount(_pendingToken!, _pendingEmail ?? "", _pendingName);
+        _token = _pendingToken!;
+        _userEmail = _pendingEmail;
+        _userName = _pendingName;
+        _email = _userEmail ?? "";
+        _addingAccount = false;
+        _pendingToken = null;
+        _pendingEmail = null;
+        _pendingName = null;
+        _error = null;
+        _step = Step.Done;
+        RefreshUi();
+    }
+
+    private void SwitchAccount(string email)
+    {
+        if (_busy || _addingAccount) return;
+        if (!_store.SwitchAccount(email)) return;
+        _token = _store.Token ?? "";
+        _userEmail = _store.Email;
+        _userName = _store.DisplayName;
+        _email = _userEmail ?? "";
+        _step = Step.Done;
+        RefreshUi();
+    }
+
     private async Task SignOutAsync()
     {
         if (_busy) return;
@@ -1071,6 +1176,10 @@ public sealed partial class MainWindow : Window
         _userName = null;
         _userEmail = null;
         _email = "";
+        _addingAccount = false;
+        _pendingToken = null;
+        _pendingEmail = null;
+        _pendingName = null;
         _passwordNeeded = false;
         _error = null;
         _emailField.Text = "";

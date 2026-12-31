@@ -123,6 +123,9 @@ public sealed class ChatLoc
     public string NoMessagesChat { get; init; } = "";
     public string ReplyingTo { get; init; } = "";
     public string FileExpired { get; init; } = "";
+    public string Offline { get; init; } = "";
+    public string Updating { get; init; } = "";
+    public string Connected { get; init; } = "";
 
     private static readonly ChatLoc English = new()
     {
@@ -246,6 +249,9 @@ public sealed class ChatLoc
         NoMessagesChat = "No messages yet. Say hello!",
         ReplyingTo = "Replying to",
         FileExpired = "File expired",
+        Offline = "Offline",
+        Updating = "Updating",
+        Connected = "Connected",
     };
 
     private static readonly ChatLoc Persian = new()
@@ -370,6 +376,9 @@ public sealed class ChatLoc
         NoMessagesChat = "هنوز پیامی نیست. سلام کن!",
         ReplyingTo = "پاسخ به",
         FileExpired = "فایل منقضی شد",
+        Offline = "آفلاین",
+        Updating = "در حال به‌روزرسانی",
+        Connected = "وصل شد",
     };
 
     public static ChatLoc For(string lang) => lang == "fa" ? Persian : English;

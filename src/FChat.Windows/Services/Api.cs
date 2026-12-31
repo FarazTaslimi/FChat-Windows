@@ -73,6 +73,28 @@ public sealed partial class Api
         object? body = null,
         string? token = null)
     {
+        var cacheable = method.Method == "GET";
+        if (!ApiCache.IsOnline())
+        {
+            if (cacheable)
+            {
+                var offline = ApiCache.Read(token, path);
+                if (offline != null)
+                {
+                    try
+                    {
+                        ApiCache.MarkUsed();
+                        return JsonDocument.Parse(offline);
+                    }
+                    catch
+                    {
+                        // Ignore a broken cache file.
+                    }
+                }
+            }
+            throw new ApiException("network", "Network error");
+        }
+
         using var request = new HttpRequestMessage(method, BaseUrl + path);
         request.Headers.TryAddWithoutValidation("X-API-Key", ApiKey);
         request.Headers.TryAddWithoutValidation("X-Client-Source", Source);
@@ -89,6 +111,22 @@ public sealed partial class Api
         }
         catch
         {
+            if (cacheable)
+            {
+                var cached = ApiCache.Read(token, path);
+                if (cached != null)
+                {
+                    try
+                    {
+                        ApiCache.MarkUsed();
+                        return JsonDocument.Parse(cached);
+                    }
+                    catch
+                    {
+                        // Ignore a broken cache file.
+                    }
+                }
+            }
             throw new ApiException("network", "Network error");
         }
 
@@ -119,6 +157,7 @@ public sealed partial class Api
                 throw new ApiException(code, message, retryAfter, (int)response.StatusCode);
             }
 
+            if (cacheable && !string.IsNullOrWhiteSpace(text)) ApiCache.Write(token, path, text);
             return doc;
         }
     }

@@ -42,6 +42,7 @@ public sealed class Loc
     public string Logout { get; init; } = "";
     public string NextNote { get; init; } = "";
     public string Checking { get; init; } = "";
+    public string Back { get; init; } = "";
 
     private static readonly Loc English = new()
     {
@@ -84,6 +85,7 @@ public sealed class Loc
         Logout = "Sign out",
         NextNote = "Chat screens come next.",
         Checking = "Checking your account…",
+        Back = "Back",
     };
 
     private static readonly Loc Persian = new()
@@ -127,6 +129,7 @@ public sealed class Loc
         Logout = "خروج",
         NextNote = "صفحه‌های چت در مرحله بعد اضافه می‌شوند.",
         Checking = "در حال بررسی حساب…",
+        Back = "بازگشت",
     };
 
     public static Loc For(string lang) => lang == "fa" ? Persian : English;

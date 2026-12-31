@@ -93,7 +93,7 @@ public sealed partial class ChatsView
 
         // Top area: header, stories, filters.
         var top = new StackPanel { Orientation = Orientation.Vertical };
-        _topBarHost.Height = 44;
+        _topBarHost.Height = 50;
         _topBarHost.Margin = new Thickness(22, 6, 17, 0);
         top.Children.Add(_topBarHost);
 
@@ -765,21 +765,66 @@ public sealed partial class ChatsView
         UpdateDetail();
     }
 
+    private void ApplyBrandStatus()
+    {
+        if (_brandStatusText != null)
+        {
+            _brandStatusText.Text = _connState switch
+            {
+                ConnectionState.Offline => _t.Offline,
+                ConnectionState.Updating => _t.Updating,
+                _ => _t.Connected,
+            };
+            _brandStatusText.Foreground = Design.Solid(_connState switch
+            {
+                ConnectionState.Offline => Design.C(0xFFFF5A6E),
+                ConnectionState.Updating => Design.C(0xFFB7E86A),
+                _ => Design.C(0xFFA98CFF),
+            });
+        }
+        if (_brandLogoIcon != null)
+        {
+            Brush brush = _connState switch
+            {
+                ConnectionState.Offline => Design.Solid(Design.C(0xFFFF4D5E)),
+                ConnectionState.Updating => _blinkOn
+                    ? Design.DiagonalGradient(Design.C(0xFFFFE45C), Design.C(0xFF2FE36C))
+                    : Design.DiagonalGradient(Design.C(0xFF2FE36C), Design.C(0xFFFFE45C)),
+                _ => Design.DiagonalGradient(Design.Accent1, Design.Accent2),
+            };
+            _brandLogoIcon.SetBrush(brush);
+        }
+    }
+
     private void RenderTopBar()
     {
         _topBarHost.Children.Clear();
-        var root = new Grid { Height = 44 };
+        var root = new Grid { Height = 50 };
 
         var content = new Grid { Opacity = _searching ? 0 : 1, IsHitTestVisible = !_searching };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        // Brand + account caret.
-        var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var brandLogo = new Icon(Design.Icons.Logo, 4.2, 86, 64) { Width = 46, Height = 30, Margin = new Thickness(-3, 0, 0, 0) };
-        brandLogo.SetBrush(Design.DiagonalGradient(Design.Accent1, Design.Accent2));
-        brand.Children.Add(brandLogo);
-        brand.Children.Add(new TextBlock
+        // Brand status above logo + account caret.
+        var brand = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+        var brandRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var brandLogo = new Icon(Design.Icons.Logo, 4.2, 86, 64) { Width = 46, Height = 30, Margin = new Thickness(-3, 0, 0, -4) };
+        var statusText = new TextBlock
+        {
+            Width = 46,
+            FontSize = 8.2,
+            FontWeight = FontWeights.SemiBold,
+            FontFamily = Design.Font(_lang, "semibold"),
+            TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(-3, 0, 0, -2),
+            CharacterSpacing = 10,
+        };
+        _brandLogoIcon = brandLogo;
+        _brandStatusText = statusText;
+        brand.Children.Add(statusText);
+        brandRow.Children.Add(brandLogo);
+        brandRow.Children.Add(new TextBlock
         {
             Text = "FChat",
             FontSize = 26,
@@ -794,7 +839,9 @@ public sealed partial class ChatsView
         caret.Margin = new Thickness(3, 3, 0, 0);
         caret.RenderTransformOrigin = new Point(0.5, 0.5);
         caret.RenderTransform = new RotateTransform { Angle = _accountMenuOpen ? 180 : 0 };
-        brand.Children.Add(caret);
+        brandRow.Children.Add(caret);
+        brand.Children.Add(brandRow);
+        ApplyBrandStatus();
         var brandHit = new Border
         {
             Background = Design.Solid(Design.C(0x01000000)),
@@ -1636,7 +1683,7 @@ public sealed partial class ChatsView
             var card = BuildAccountMenuCard();
             card.HorizontalAlignment = HorizontalAlignment.Left;
             card.VerticalAlignment = VerticalAlignment.Top;
-            card.Margin = new Thickness(16, 54, 0, 0);
+            card.Margin = new Thickness(16, 64, 0, 0);
             card.RenderTransformOrigin = new Point(0, 0);
             var tr = new CompositeTransform();
             card.RenderTransform = tr;
@@ -1648,7 +1695,7 @@ public sealed partial class ChatsView
             var card = BuildMoreMenuCard();
             card.HorizontalAlignment = HorizontalAlignment.Right;
             card.VerticalAlignment = VerticalAlignment.Top;
-            card.Margin = new Thickness(0, 54, 14, 0);
+            card.Margin = new Thickness(0, 64, 14, 0);
             card.RenderTransformOrigin = new Point(1, 0);
             var tr = new CompositeTransform();
             card.RenderTransform = tr;
@@ -1702,6 +1749,35 @@ public sealed partial class ChatsView
         OnTap(currentRow, CloseMenus);
         col.Children.Add(currentRow);
 
+        var activeEmail = _me?.Email ?? _email ?? "";
+        foreach (var account in _store.Accounts)
+        {
+            if (!string.IsNullOrEmpty(activeEmail) && account.Email.Equals(activeEmail, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var accountName = !string.IsNullOrWhiteSpace(account.DisplayName) ? account.DisplayName! :
+                (!string.IsNullOrWhiteSpace(account.Email) ? account.Email : "FChat");
+            var other = new Grid { Padding = new Thickness(9, 7, 9, 7), ColumnSpacing = 10, Margin = new Thickness(0, 4, 0, 0) };
+            other.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            other.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var otherAvatar = AvatarCircle(accountName, null, 32, 12);
+            Grid.SetColumn(otherAvatar, 0);
+            other.Children.Add(otherAvatar);
+            var otherLabels = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+            otherLabels.Children.Add(Txt(accountName, 12.5, "medium", Design.C(0xFFE9E7FA), ellipsis: true));
+            if (!string.IsNullOrWhiteSpace(account.Email) && account.Email != accountName)
+                otherLabels.Children.Add(Txt(account.Email, 10.5, "regular", Design.C(0xFF9798BA), ellipsis: true));
+            Grid.SetColumn(otherLabels, 1);
+            other.Children.Add(otherLabels);
+            var otherHit = new Border { CornerRadius = new CornerRadius(12), Child = other };
+            var switchEmail = account.Email;
+            OnTap(otherHit, () =>
+            {
+                CloseMenus();
+                _onSwitchAccount(switchEmail);
+            });
+            col.Children.Add(otherHit);
+        }
+
         var addRow = new Grid { Padding = new Thickness(9, 10, 9, 8), ColumnSpacing = 10, Margin = new Thickness(0, 6, 0, 0) };
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1725,7 +1801,7 @@ public sealed partial class ChatsView
         {
             _accountMenuOpen = false;
             BuildMenus();
-            _onSignOut();
+            _onAddAccount();
         });
         col.Children.Add(addHit);
 

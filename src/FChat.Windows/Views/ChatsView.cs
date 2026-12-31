@@ -12,6 +12,8 @@ using Windows.UI;
 namespace FChat.Windows.Views;
 
 /// <summary>Chats page. Same data and actions as the Android app, laid out for desktop windows.</summary>
+public enum ConnectionState { Offline, Updating, Connected }
+
 public sealed partial class ChatsView : UserControl
 {
     private const double TabletBreakpoint = 760;
@@ -22,6 +24,8 @@ public sealed partial class ChatsView : UserControl
     private readonly Api _api;
     private readonly AppStore _store;
     private readonly Action _onSignOut;
+    private readonly Action _onAddAccount;
+    private readonly Action<string> _onSwitchAccount;
 
     private string _token = "";
     private string _lang = "en";
@@ -60,7 +64,12 @@ public sealed partial class ChatsView : UserControl
 
     private DispatcherQueueTimer? _pollTimer;
     private DispatcherQueueTimer? _toastTimer;
+    private DispatcherQueueTimer? _blinkTimer;
     private RealtimeClient? _realtime;
+    private ConnectionState _connState = ConnectionState.Offline;
+    private Icon? _brandLogoIcon;
+    private TextBlock? _brandStatusText;
+    private bool _blinkOn;
 
     // Dialog state.
     private string _dialogKind = "";
@@ -129,11 +138,13 @@ public sealed partial class ChatsView : UserControl
     private readonly Grid _convLayer = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _detailHost = new();
 
-    public ChatsView(Api api, AppStore store, Action onSignOut)
+    public ChatsView(Api api, AppStore store, Action onSignOut, Action onAddAccount, Action<string> onSwitchAccount)
     {
         _api = api;
         _store = store;
         _onSignOut = onSignOut;
+        _onAddAccount = onAddAccount;
+        _onSwitchAccount = onSwitchAccount;
         IsTabStop = false;
         Content = _root;
 
@@ -216,14 +227,31 @@ public sealed partial class ChatsView : UserControl
         _ = LoadDataAsync(true);
         StartConversationTimers();
 
+        var pollTick = 0;
         _pollTimer = DispatcherQueue.CreateTimer();
-        _pollTimer.Interval = TimeSpan.FromSeconds(25);
+        _pollTimer.Interval = TimeSpan.FromSeconds(5);
         _pollTimer.IsRepeating = true;
         _pollTimer.Tick += async (_, _) =>
         {
-            if (_started) await LoadDataAsync(false);
+            if (!_started) return;
+            pollTick++;
+            if (_connState == ConnectionState.Offline || pollTick % 5 == 0)
+            {
+                pollTick = 0;
+                await LoadDataAsync(false);
+            }
         };
         _pollTimer.Start();
+
+        _blinkTimer = DispatcherQueue.CreateTimer();
+        _blinkTimer.Interval = TimeSpan.FromMilliseconds(520);
+        _blinkTimer.IsRepeating = true;
+        _blinkTimer.Tick += (_, _) =>
+        {
+            _blinkOn = !_blinkOn;
+            if (_connState == ConnectionState.Updating) ApplyBrandStatus();
+        };
+        _blinkTimer.Start();
 
         _realtime?.Close();
         _realtime = new RealtimeClient(_token, raw =>
@@ -243,6 +271,11 @@ public sealed partial class ChatsView : UserControl
         _started = false;
         _pollTimer?.Stop();
         _pollTimer = null;
+        _blinkTimer?.Stop();
+        _blinkTimer = null;
+        _brandLogoIcon = null;
+        _brandStatusText = null;
+        _blinkOn = false;
         _realtime?.Close();
         _realtime = null;
         StopStoryTimer();
@@ -277,12 +310,16 @@ public sealed partial class ChatsView : UserControl
 
     private async Task LoadDataAsync(bool showSpinner)
     {
+        var online = ApiCache.IsOnline();
+        ApiCache.BeginFetch();
+        _connState = online ? ConnectionState.Updating : ConnectionState.Offline;
         if (showSpinner)
         {
             _loading = true;
             _error = null;
             RenderChats();
         }
+        RenderTopBar();
         try
         {
             var user = await _api.MeAsync(_token);
@@ -354,6 +391,7 @@ public sealed partial class ChatsView : UserControl
         catch (ApiException ex)
         {
             if (!_started) return;
+            _connState = ConnectionState.Offline;
             if (ex.Status == 401)
             {
                 ShowToast(_t.SessionExpired);
@@ -364,11 +402,15 @@ public sealed partial class ChatsView : UserControl
         }
         catch
         {
+            _connState = ConnectionState.Offline;
             if (_chats.Count == 0) _error = _t.LoadFailed;
         }
         finally
         {
             _loading = false;
+            _connState = ApiCache.IsOnline() && !ApiCache.UsedCache
+                ? ConnectionState.Connected
+                : ConnectionState.Offline;
         }
         if (!_started) return;
         RenderAll();
