@@ -16,7 +16,7 @@ jobs:
       - name: Download patch
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://tmpfiles.org/dl/1798740318.d1ed886a3da31490/wIe5AuOWPsmC/win.tgz" -OutFile patch.tgz
+          Invoke-WebRequest -Uri "https://tmpfiles.org/dl/1798740653.30130b0f3e776a4f/wZeXAKDVvAIO/win.tgz" -OutFile patch.tgz
           tar -xzf patch.tgz
           Remove-Item patch.tgz -Force
           Remove-Item .github/workflows/apply-win.yml -Force
