@@ -258,7 +258,7 @@ public sealed partial class ChatsView : UserControl
         {
             _loading = true;
             _error = null;
-            RenderList();
+            RenderChats();
         }
         try
         {
