@@ -126,6 +126,7 @@ public sealed partial class ChatsView : UserControl
     private readonly Grid _notifLayer = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _viewerLayer = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _dialogLayer = new() { Visibility = Visibility.Collapsed };
+    private readonly Grid _convLayer = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _detailHost = new();
 
     public ChatsView(Api api, AppStore store, Action onSignOut)
@@ -163,6 +164,12 @@ public sealed partial class ChatsView : UserControl
         {
             if (languageChanged)
             {
+                if (_convRoot != null)
+                {
+                    BuildConversationShell();
+                    RenderConversationAll();
+                    PlaceConversation();
+                }
                 RenderTopBar();
                 RenderStories();
                 RenderFilters();
@@ -187,6 +194,13 @@ public sealed partial class ChatsView : UserControl
         _query = "";
         _searching = false;
         _selectedChat = null;
+        _convChatId = "";
+        _convRoot = null;
+        _convMessages = new();
+        _convPinned = new();
+        _convTyping.Clear();
+        _convLayer.Children.Clear();
+        _convLayer.Visibility = Visibility.Collapsed;
         _accountMenuOpen = false;
         _moreMenuOpen = false;
         _notifOpen = false;
@@ -200,6 +214,7 @@ public sealed partial class ChatsView : UserControl
     private void StartSession()
     {
         _ = LoadDataAsync(true);
+        StartConversationTimers();
 
         _pollTimer = DispatcherQueue.CreateTimer();
         _pollTimer.Interval = TimeSpan.FromSeconds(25);
@@ -211,11 +226,13 @@ public sealed partial class ChatsView : UserControl
         _pollTimer.Start();
 
         _realtime?.Close();
-        _realtime = new RealtimeClient(_token, () =>
+        _realtime = new RealtimeClient(_token, raw =>
         {
             DispatcherQueue.TryEnqueue(() =>
             {
-                if (_started) _ = LoadDataAsync(false);
+                if (!_started) return;
+                HandleRealtimeEvent(raw);
+                if (!raw.Contains("\"typing\"")) _ = LoadDataAsync(false);
             });
         });
         _realtime.Connect();
@@ -229,6 +246,12 @@ public sealed partial class ChatsView : UserControl
         _realtime?.Close();
         _realtime = null;
         StopStoryTimer();
+        StopConversationTimers();
+        _convRoot = null;
+        _convChatId = "";
+        _convLayer.Children.Clear();
+        _convLayer.Visibility = Visibility.Collapsed;
+        _detailHost.Children.Clear();
     }
 
     // ---------- Data ----------
@@ -269,6 +292,23 @@ public sealed partial class ChatsView : UserControl
             var freshChats = await _api.FetchChatsAsync(_token);
             if (!_started) return;
             _chats = freshChats;
+            if (_selectedChat != null)
+            {
+                var refreshed = freshChats.FirstOrDefault(c => c.Id == _selectedChat.Id);
+                if (refreshed == null)
+                {
+                    _selectedChat = null;
+                    _convRoot = null;
+                    _convChatId = "";
+                    _convLayer.Children.Clear();
+                    _convLayer.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    _selectedChat = refreshed;
+                    if (_convChatId == refreshed.Id) RenderConversationHeader();
+                }
+            }
 
             List<ChatFolder> freshFolders;
             try

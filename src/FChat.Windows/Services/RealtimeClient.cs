@@ -3,14 +3,16 @@ using System.Text;
 
 namespace FChat.Windows.Services;
 
-/// <summary>Small WebSocket client. It calls the event handler when the server sends chat or story changes.</summary>
+/// <summary>Small WebSocket client. It calls the event handler with each server event as JSON text.</summary>
 public sealed class RealtimeClient : IDisposable
 {
     private readonly string _token;
-    private readonly Action _onEvent;
+    private readonly Action<string> _onEvent;
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
     private CancellationTokenSource? _cts;
+    private ClientWebSocket? _socket;
 
-    public RealtimeClient(string token, Action onEvent)
+    public RealtimeClient(string token, Action<string> onEvent)
     {
         _token = token;
         _onEvent = onEvent;
@@ -37,6 +39,30 @@ public sealed class RealtimeClient : IDisposable
         _ = Task.Run(() => LoopAsync(ct));
     }
 
+    /// <summary>Tells the server that the signed-in user is typing in a chat.</summary>
+    public async Task SendTypingAsync(string chatId)
+    {
+        var ws = _socket;
+        if (ws == null || ws.State != WebSocketState.Open) return;
+        var payload = "{\"type\":\"typing\",\"chatId\":\"" + chatId.Replace("\"", "") + "\"}";
+        var bytes = Encoding.UTF8.GetBytes(payload);
+        await _sendLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (ws.State == WebSocketState.Open)
+                await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None)
+                    .ConfigureAwait(false);
+        }
+        catch
+        {
+            // A send failure is handled by the receive loop reconnect.
+        }
+        finally
+        {
+            _sendLock.Release();
+        }
+    }
+
     private async Task LoopAsync(CancellationToken ct)
     {
         var retry = 0;
@@ -45,6 +71,7 @@ public sealed class RealtimeClient : IDisposable
             try
             {
                 using var ws = new ClientWebSocket();
+                _socket = ws;
                 ws.Options.SetRequestHeader("X-API-Key", Api.ApiKey);
                 ws.Options.SetRequestHeader("X-Client-Source", Api.Source);
                 var uri = new Uri(WsBase + "/api/ws?token=" + Uri.EscapeDataString(_token));
@@ -69,9 +96,10 @@ public sealed class RealtimeClient : IDisposable
                         message.Contains("message.updated") ||
                         message.Contains("message.deleted") ||
                         message.Contains("chat.read") ||
+                        message.Contains("typing") ||
                         message.Contains("story."))
                     {
-                        _onEvent();
+                        _onEvent(message);
                     }
                 }
             }
@@ -83,6 +111,7 @@ public sealed class RealtimeClient : IDisposable
             {
                 // Reconnect below.
             }
+            _socket = null;
 
             if (ct.IsCancellationRequested) break;
             retry = Math.Min(retry + 1, 6);
@@ -95,10 +124,19 @@ public sealed class RealtimeClient : IDisposable
                 break;
             }
         }
+        _socket = null;
     }
 
     public void Close()
     {
+        try
+        {
+            _socket?.Abort();
+        }
+        catch
+        {
+            // Ignore close errors.
+        }
         try
         {
             _cts?.Cancel();

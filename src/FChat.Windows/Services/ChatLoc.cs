@@ -103,6 +103,26 @@ public sealed class ChatLoc
     public string SelectChatTitle { get; init; } = "";
     public string SelectChatSub { get; init; } = "";
     public string Now { get; init; } = "";
+    public string PinnedMessage { get; init; } = "";
+    public string TypeMessage { get; init; } = "";
+    public string ChatReadOnly { get; init; } = "";
+    public string Members { get; init; } = "";
+    public string Online { get; init; } = "";
+    public string OfficialChat { get; init; } = "";
+    public string Reply { get; init; } = "";
+    public string Copy { get; init; } = "";
+    public string Copied { get; init; } = "";
+    public string DeleteMessage { get; init; } = "";
+    public string MessageDeleted { get; init; } = "";
+    public string IsTyping { get; init; } = "";
+    public string VideoCallLater { get; init; } = "";
+    public string ChatSearchLater { get; init; } = "";
+    public string AttachmentsLater { get; init; } = "";
+    public string VoiceLater { get; init; } = "";
+    public string LoadOlder { get; init; } = "";
+    public string NoMessagesChat { get; init; } = "";
+    public string ReplyingTo { get; init; } = "";
+    public string FileExpired { get; init; } = "";
 
     private static readonly ChatLoc English = new()
     {
@@ -204,8 +224,28 @@ public sealed class ChatLoc
         NavCalls = "Calls",
         NavSettings = "Settings",
         SelectChatTitle = "Select a chat",
-        SelectChatSub = "Choose a chat on the left to see its details.",
+        SelectChatSub = "Choose a chat on the left to open the conversation.",
         Now = "now",
+        PinnedMessage = "Pinned Message",
+        TypeMessage = "Type a message...",
+        ChatReadOnly = "FChat is read-only.",
+        Members = "members",
+        Online = "online",
+        OfficialChat = "Official FChat chat",
+        Reply = "Reply",
+        Copy = "Copy",
+        Copied = "Copied.",
+        DeleteMessage = "Delete message",
+        MessageDeleted = "This message was deleted.",
+        IsTyping = "is typing...",
+        VideoCallLater = "Video calls come later.",
+        ChatSearchLater = "Search in chats comes later.",
+        AttachmentsLater = "Attachments come later.",
+        VoiceLater = "Voice messages come later.",
+        LoadOlder = "Load older messages",
+        NoMessagesChat = "No messages yet. Say hello!",
+        ReplyingTo = "Replying to",
+        FileExpired = "File expired",
     };
 
     private static readonly ChatLoc Persian = new()
@@ -308,8 +348,28 @@ public sealed class ChatLoc
         NavCalls = "تماس‌ها",
         NavSettings = "تنظیمات",
         SelectChatTitle = "یک چت انتخاب کن",
-        SelectChatSub = "برای دیدن جزئیات، یک چت از سمت چپ انتخاب کن.",
+        SelectChatSub = "برای باز کردن گفتگو، یک چت از سمت چپ انتخاب کن.",
         Now = "الان",
+        PinnedMessage = "پیام سنجاق‌شده",
+        TypeMessage = "پیام بنویس…",
+        ChatReadOnly = "اف‌چت فقط خواندنی است.",
+        Members = "عضو",
+        Online = "آنلاین",
+        OfficialChat = "چت رسمی اف‌چت",
+        Reply = "پاسخ",
+        Copy = "کپی",
+        Copied = "کپی شد.",
+        DeleteMessage = "حذف پیام",
+        MessageDeleted = "این پیام حذف شد.",
+        IsTyping = "دارد می‌نویسد…",
+        VideoCallLater = "تماس تصویری در مرحله بعد اضافه می‌شود.",
+        ChatSearchLater = "جستجو در چت در مرحله بعد اضافه می‌شود.",
+        AttachmentsLater = "پیوست‌ها در مرحله بعد اضافه می‌شوند.",
+        VoiceLater = "پیام صوتی در مرحله بعد اضافه می‌شود.",
+        LoadOlder = "پیام‌های قدیمی‌تر",
+        NoMessagesChat = "هنوز پیامی نیست. سلام کن!",
+        ReplyingTo = "پاسخ به",
+        FileExpired = "فایل منقضی شد",
     };
 
     public static ChatLoc For(string lang) => lang == "fa" ? Persian : English;

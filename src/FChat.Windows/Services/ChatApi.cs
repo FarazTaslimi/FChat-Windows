@@ -81,6 +81,96 @@ public sealed class ChatFolder
     public int Position { get; set; }
 }
 
+public sealed class ChatMessageMedia
+{
+    public string Id { get; set; } = "";
+    public string Kind { get; set; } = "photo";
+    public string? MimeType { get; set; }
+    public string? FileName { get; set; }
+    public long? DurationMs { get; set; }
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+    public string? Url { get; set; }
+    public bool Expired { get; set; }
+}
+
+public sealed class ChatLinkPreview
+{
+    public string Url { get; set; } = "";
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public string? SiteName { get; set; }
+}
+
+public sealed class ChatReply
+{
+    public string Id { get; set; } = "";
+    public string SenderName { get; set; } = "";
+    public string Body { get; set; } = "";
+    public string Kind { get; set; } = "text";
+    public bool Deleted { get; set; }
+}
+
+public sealed class ChatReaction
+{
+    public string Emoji { get; set; } = "";
+    public int Count { get; set; }
+    public bool Mine { get; set; }
+}
+
+public sealed class ChatPollOption
+{
+    public string Id { get; set; } = "";
+    public string Text { get; set; } = "";
+    public int Votes { get; set; }
+    public bool Voted { get; set; }
+}
+
+public sealed class ChatPoll
+{
+    public string Question { get; set; } = "";
+    public int TotalVotes { get; set; }
+    public List<ChatPollOption> Options { get; set; } = new();
+}
+
+public sealed class ChatMessage
+{
+    public string Id { get; set; } = "";
+    public string ChatId { get; set; } = "";
+    public string SenderId { get; set; } = "";
+    public string SenderName { get; set; } = "User";
+    public string Body { get; set; } = "";
+    public string Kind { get; set; } = "text";
+    public ChatMessageMedia? Media { get; set; }
+    public long CreatedAt { get; set; }
+    public long? EditedAt { get; set; }
+    public long? DeletedAt { get; set; }
+    public ChatReply? ReplyTo { get; set; }
+    public List<ChatReaction> Reactions { get; set; } = new();
+    public long? PinnedAt { get; set; }
+    public string? ClientId { get; set; }
+    public string? ForwardedFromId { get; set; }
+    public ChatLinkPreview? Preview { get; set; }
+    public ChatPoll? Poll { get; set; }
+    public bool Pending { get; set; }
+    public bool HasReactions => Reactions.Count > 0;
+}
+
+public sealed class ChatRead
+{
+    public string UserId { get; set; } = "";
+    public long LastReadAt { get; set; }
+}
+
+public sealed class ChatMessagesPage
+{
+    public ChatItem Chat { get; set; } = new();
+    public List<ChatMessage> Messages { get; set; } = new();
+    public List<ChatRead> Reads { get; set; } = new();
+    public bool HasMore { get; set; }
+}
+
 internal static class J
 {
     public static string? Str(JsonElement e, string name)
@@ -258,6 +348,117 @@ public sealed partial class Api
         return chat != null ? ParseChat(chat.Value) : new ChatItem();
     }
 
+    private static ChatMessageMedia? ParseMessageMedia(JsonElement? e)
+    {
+        if (e == null) return null;
+        var m = e.Value;
+        return new ChatMessageMedia
+        {
+            Id = J.Str0(m, "id"),
+            Kind = J.Str0(m, "kind", "photo"),
+            MimeType = J.Str(m, "mimeType"),
+            FileName = J.Str(m, "fileName"),
+            DurationMs = J.LongN(m, "durationMs"),
+            Width = J.LongN(m, "width") is long w ? (int?)w : null,
+            Height = J.LongN(m, "height") is long h ? (int?)h : null,
+            Url = J.Str(m, "url"),
+            Expired = J.Bool(m, "expired"),
+        };
+    }
+
+    private static ChatLinkPreview? ParseLinkPreview(JsonElement? e)
+    {
+        if (e == null) return null;
+        var p = e.Value;
+        var url = J.Str(p, "url");
+        if (string.IsNullOrEmpty(url)) return null;
+        return new ChatLinkPreview
+        {
+            Url = url!,
+            Title = J.Str(p, "title"),
+            Description = J.Str(p, "description"),
+            ImageUrl = J.Str(p, "imageUrl"),
+            SiteName = J.Str(p, "siteName"),
+        };
+    }
+
+    private static ChatReply? ParseReply(JsonElement? e)
+    {
+        if (e == null) return null;
+        var r = e.Value;
+        return new ChatReply
+        {
+            Id = J.Str0(r, "id"),
+            SenderName = J.Str0(r, "senderName"),
+            Body = J.Str0(r, "body"),
+            Kind = J.Str0(r, "kind", "text"),
+            Deleted = J.Bool(r, "deleted"),
+        };
+    }
+
+    private static ChatPoll? ParsePoll(JsonElement? e)
+    {
+        if (e == null) return null;
+        var p = e.Value;
+        var poll = new ChatPoll
+        {
+            Question = J.Str0(p, "question"),
+            TotalVotes = J.Int(p, "totalVotes"),
+        };
+        foreach (var item in J.Arr(p, "options"))
+        {
+            poll.Options.Add(new ChatPollOption
+            {
+                Id = J.Str0(item, "id"),
+                Text = J.Str0(item, "text"),
+                Votes = J.Int(item, "votes"),
+                Voted = J.Bool(item, "voted"),
+            });
+        }
+        return poll;
+    }
+
+    public static ChatMessage ParseMessage(JsonElement j)
+    {
+        var msg = new ChatMessage
+        {
+            Id = J.Str0(j, "id"),
+            ChatId = J.Str0(j, "chatId"),
+            SenderId = J.Str0(j, "senderId"),
+            SenderName = J.Str0(j, "senderName", "User"),
+            Body = J.Str0(j, "body"),
+            Kind = J.Str0(j, "kind", "text"),
+            Media = ParseMessageMedia(J.Obj(j, "media")),
+            CreatedAt = J.Long(j, "createdAt"),
+            EditedAt = J.LongN(j, "editedAt"),
+            DeletedAt = J.LongN(j, "deletedAt"),
+            ReplyTo = ParseReply(J.Obj(j, "replyTo")),
+            PinnedAt = J.LongN(j, "pinnedAt"),
+            ClientId = J.Str(j, "clientId"),
+            ForwardedFromId = J.Str(j, "forwardedFromId"),
+            Preview = ParseLinkPreview(J.Obj(j, "preview")),
+            Poll = ParsePoll(J.Obj(j, "poll")),
+        };
+        foreach (var item in J.Arr(j, "reactions"))
+        {
+            var emoji = J.Str(item, "emoji");
+            if (string.IsNullOrEmpty(emoji)) continue;
+            msg.Reactions.Add(new ChatReaction
+            {
+                Emoji = emoji!,
+                Count = J.Int(item, "count"),
+                Mine = J.Bool(item, "mine"),
+            });
+        }
+        return msg;
+    }
+
+    private static ChatMessage ParseMessageResponse(JsonElement root)
+    {
+        var message = J.Obj(root, "message");
+        return message != null ? ParseMessage(message.Value) : new ChatMessage();
+    }
+
     public async Task<List<ChatItem>> FetchChatsAsync(string token)
     {
         using var doc = await SendAsync(HttpMethod.Get, "/api/chats", token: token).ConfigureAwait(false);
@@ -373,5 +574,60 @@ public sealed partial class Api
     {
         var body = new Dictionary<string, object?> { ["body"] = replyBody };
         using var _ = await SendAsync(HttpMethod.Post, "/api/stories/" + id + "/reply", body, token).ConfigureAwait(false);
+    }
+
+    public async Task<ChatMessagesPage> FetchMessagesAsync(string token, string chatId, int limit = 50, string? before = null)
+    {
+        var path = "/api/chats/" + chatId + "/messages?limit=" + limit;
+        if (!string.IsNullOrWhiteSpace(before)) path += "&before=" + Uri.EscapeDataString(before!);
+        using var doc = await SendAsync(HttpMethod.Get, path, token: token).ConfigureAwait(false);
+        var page = new ChatMessagesPage();
+        var chat = J.Obj(doc.RootElement, "chat");
+        if (chat != null) page.Chat = ParseChat(chat.Value);
+        foreach (var item in J.Arr(doc.RootElement, "messages")) page.Messages.Add(ParseMessage(item));
+        foreach (var item in J.Arr(doc.RootElement, "reads"))
+        {
+            page.Reads.Add(new ChatRead
+            {
+                UserId = J.Str0(item, "userId"),
+                LastReadAt = J.Long(item, "lastReadAt"),
+            });
+        }
+        page.HasMore = J.Bool(doc.RootElement, "hasMore");
+        return page;
+    }
+
+    public async Task<List<ChatMessage>> FetchPinnedMessagesAsync(string token, string chatId)
+    {
+        using var doc = await SendAsync(HttpMethod.Get, "/api/chats/" + chatId + "/pinned", token: token).ConfigureAwait(false);
+        var list = new List<ChatMessage>();
+        foreach (var item in J.Arr(doc.RootElement, "messages")) list.Add(ParseMessage(item));
+        return list;
+    }
+
+    public async Task<ChatMessage> SendMessageAsync(string token, string chatId, string body, string clientId, string? replyToId = null)
+    {
+        var payload = new Dictionary<string, object?> { ["body"] = body, ["clientId"] = clientId };
+        if (!string.IsNullOrWhiteSpace(replyToId)) payload["replyToId"] = replyToId;
+        using var doc = await SendAsync(HttpMethod.Post, "/api/chats/" + chatId + "/messages", payload, token).ConfigureAwait(false);
+        return ParseMessageResponse(doc.RootElement);
+    }
+
+    public async Task<ChatMessage> ReactMessageAsync(string token, string messageId, string emoji)
+    {
+        var payload = new Dictionary<string, object?> { ["emoji"] = emoji };
+        using var doc = await SendAsync(HttpMethod.Post, "/api/messages/" + messageId + "/reactions", payload, token).ConfigureAwait(false);
+        return ParseMessageResponse(doc.RootElement);
+    }
+
+    public async Task<ChatMessage> SetMessagePinnedAsync(string token, string messageId, bool pinned)
+    {
+        using var doc = await SendAsync(pinned ? HttpMethod.Post : HttpMethod.Delete, "/api/messages/" + messageId + "/pin", token: token).ConfigureAwait(false);
+        return ParseMessageResponse(doc.RootElement);
+    }
+
+    public async Task DeleteMessageAsync(string token, string messageId)
+    {
+        using var _ = await SendAsync(HttpMethod.Delete, "/api/messages/" + messageId, token: token).ConfigureAwait(false);
     }
 }

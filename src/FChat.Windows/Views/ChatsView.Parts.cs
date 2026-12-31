@@ -79,6 +79,7 @@ public sealed partial class ChatsView
 
         _canvas.Children.Add(_blobCanvas);
         _canvas.Children.Add(_main);
+        _canvas.Children.Add(_convLayer);
         _canvas.Children.Add(_menuLayer);
         _canvas.Children.Add(_sheetLayer);
         _canvas.Children.Add(_toastHost);
@@ -123,6 +124,9 @@ public sealed partial class ChatsView
         // Right pane.
         _rightCanvas.Children.Add(_detailHost);
 
+        _convLayer.Background = ChatColors.Vertical(Design.C(0xFF0A0E20), Design.C(0xFF05060F));
+        _convLayer.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _convLayer.VerticalAlignment = VerticalAlignment.Stretch;
         _menuLayer.Background = Design.Solid(Design.C(0x01000000));
         _sheetLayer.Background = Design.Solid(Design.C(0x80000000));
         _notifLayer.Background = ChatColors.Vertical(Design.C(0xFF0D1024), Design.C(0xFF070B19));
@@ -217,6 +221,7 @@ public sealed partial class ChatsView
 
         LayoutBlobs();
         UpdateDetail();
+        PlaceConversation();
     }
 
     private void LayoutBlobs()
@@ -771,7 +776,9 @@ public sealed partial class ChatsView
 
         // Brand + account caret.
         var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        brand.Children.Add(new Icon(Design.Icons.Logo, 4.2, 86, 64) { Width = 46, Height = 30, Margin = new Thickness(-3, 0, 0, 0) });
+        var brandLogo = new Icon(Design.Icons.Logo, 4.2, 86, 64) { Width = 46, Height = 30, Margin = new Thickness(-3, 0, 0, 0) };
+        brandLogo.SetBrush(Design.DiagonalGradient(Design.Accent1, Design.Accent2));
+        brand.Children.Add(brandLogo);
         brand.Children.Add(new TextBlock
         {
             Text = "FChat",
@@ -1362,19 +1369,6 @@ public sealed partial class ChatsView
         return card;
     }
 
-    private void SelectChat(ChatItem chat)
-    {
-        if (_desktop)
-        {
-            _selectedChat = chat;
-            UpdateDetail();
-        }
-        else
-        {
-            ShowToast(_t.OpeningLater);
-        }
-    }
-
     // ---------- Render: bottom nav ----------
 
     private void BuildNav()
@@ -1517,6 +1511,13 @@ public sealed partial class ChatsView
     {
         if (!_desktop) return;
         _detailHost.Children.Clear();
+        if (_selectedChat != null && _convRoot != null && _convChatId == _selectedChat.Id)
+        {
+            if (_convRoot.Parent is Panel oldParent) oldParent.Children.Remove(_convRoot);
+            _detailHost.Children.Add(_convRoot);
+            RenderConversationHeader();
+            return;
+        }
         var outer = new Grid { Padding = new Thickness(44, 40, 44, 40) };
         if (_selectedChat == null)
         {
@@ -1527,7 +1528,9 @@ public sealed partial class ChatsView
                 Spacing = 12,
                 MaxWidth = 480,
             };
-            stack.Children.Add(new Icon(Design.Icons.Logo, 4.6, 86, 64) { Width = 120, Height = 78, HorizontalAlignment = HorizontalAlignment.Center });
+            var logo = new Icon(Design.Icons.Logo, 4.6, 86, 64) { Width = 120, Height = 78, HorizontalAlignment = HorizontalAlignment.Center };
+            logo.SetBrush(Design.DiagonalGradient(Design.Accent1, Design.Accent2));
+            stack.Children.Add(logo);
             var title = Txt("FChat", 38, "extrabold", ChatColors.Text, spacing: 12, align: TextAlignment.Center);
             title.HorizontalAlignment = HorizontalAlignment.Center;
             stack.Children.Add(title);
